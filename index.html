@@ -337,7 +337,7 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAANAAAABpCAYAAABLYa3JAA
 /* ================= MCT Chor-App =================
    Für die aktiven Sänger des Männerchors Thun. Daten in Supabase (gleiche Datenbank wie die Herrenabend-App),
    Zugriff nur über geprüfte Funktionen mit dem persönlichen Code. Dateien im privaten Speicher «chor». */
-const APP_VERSION="3.36"; /* bei jeder Änderung erhöhen */
+const APP_VERSION="3.37"; /* bei jeder Änderung erhöhen */
 const SUPA={url:"https://tvygwnawrkxdhzghxgfv.supabase.co",key:"sb_publishable_yO40Pv19n6Wq0Wh769VZCg_q9BRTBvd"};
 const FILES_FN=SUPA.url+"/functions/v1/chor-files",WEBLING_FN=SUPA.url+"/functions/v1/chor-webling";
 const PUSH_FN=SUPA.url+"/functions/v1/chor-push",VAPID_PUBLIC="BNWkxTW3k3B7aTQY4r7nJ5VxkPL57BxlhuReulrRmmi8KPKTEZeYG52AFhSLN5o5Gs-Lhr5fqoMqBqqpBMyywEo";
@@ -863,8 +863,7 @@ function ehrPdfHTML(k,ids,to,txt,adr){const R=EHR_REGELN.find(r=>r.k===k),y=S.eh
   <h1>${to?"Ernennung zum ":""}${esc(R.t)} ${y}</h1><p class="rg">Voraussetzung: ${esc(R.regel)}</p>${txt?`<p class="tx">${esc(txt)}</p>`:""}
   <table><tr><th class="c">Nr.</th><th>Name, Vorname</th>${adr?"<th>Geburtsdatum</th><th>Adresse</th>":""}<th class="c">Aktiv seit</th><th class="c">Aktivjahre</th>${mctK?"<th class=\"c\">Proben</th>":""}${R.k==="ehren"?"<th class=\"c\">Veteran seit</th>":""}</tr>${rows||`<tr><td colspan="8" class="g">keine Einträge</td></tr>`}</table>
   <p class="sum">${xs.length} Sänger · ${mctK?"Aktivjahre und Proben":"Aktivjahre"} gemäss Mitgliederverwaltung des Männerchors Thun, Stand ${new Date().toLocaleDateString("de-CH")}${mctK?"":" · Jahre in anderen Chören der CVS sind nicht berücksichtigt"}</p>
-  ${to?"<p style=\"margin-top:6mm\">Freundliche Grüsse<br>Männerchor Thun 1829</p>":""}
-  <div class="sig"><div><b>${esc(pr)}</b>Präsident</div><div><b>${esc(ob)}</b>${obT}</div></div>
+  <p style="margin-top:8mm">${to?"Freundliche Grüsse<br><br>":""}Männerchor Thun<br>${esc(pr||"René Steiner")}<br>Präsident</p>
   <div class="ft"><span>Männerchor Thun 1829 · Veteranen-Ernennungen ${y}</span><span>${esc(R.t)}</span></div></div></body></html>`}
 async function ehrWebCheck(k){const R=EHR_REGELN.find(r=>r.k===k),y=S.ehrJahr||new Date().getFullYear(),xs=S.ehrXs||[];
   const ps=xs.filter(x=>R.hat(x.e)||(x.jahre!=null&&R.fällig(x,y))).map(x=>x.id);if(!ps.length)return toast("Niemand zu prüfen");
