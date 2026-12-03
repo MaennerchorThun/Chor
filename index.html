@@ -337,7 +337,7 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAANAAAABpCAYAAABLYa3JAA
 /* ================= MCT Chor-App =================
    Für die aktiven Sänger des Männerchors Thun. Daten in Supabase (gleiche Datenbank wie die Herrenabend-App),
    Zugriff nur über geprüfte Funktionen mit dem persönlichen Code. Dateien im privaten Speicher «chor». */
-const APP_VERSION="3.34"; /* bei jeder Änderung erhöhen */
+const APP_VERSION="3.36"; /* bei jeder Änderung erhöhen */
 const SUPA={url:"https://tvygwnawrkxdhzghxgfv.supabase.co",key:"sb_publishable_yO40Pv19n6Wq0Wh769VZCg_q9BRTBvd"};
 const FILES_FN=SUPA.url+"/functions/v1/chor-files",WEBLING_FN=SUPA.url+"/functions/v1/chor-webling";
 const PUSH_FN=SUPA.url+"/functions/v1/chor-push",VAPID_PUBLIC="BNWkxTW3k3B7aTQY4r7nJ5VxkPL57BxlhuReulrRmmi8KPKTEZeYG52AFhSLN5o5Gs-Lhr5fqoMqBqqpBMyywEo";
@@ -791,6 +791,17 @@ const EHR_REGELN=[
   {k:"cvbo",t:"Veteran CVBO",regel:"mind. 30 Jahre Aktivmitglied in einem Chor der CVS",hat:e=>/Amtsveteran|CVBO/.test(e),fällig:(x,y)=>x.jahre>=30,bald:(x,y)=>x.jahre>=28},
   {k:"scv",t:"Veteran SCV",regel:"mind. 35 Jahre Aktivmitglied in einem Chor der CVS",hat:e=>/Veteran Schweiz|SCV/.test(e),fällig:(x,y)=>x.jahre>=35,bald:(x,y)=>x.jahre>=33},
   {k:"bkgv",t:"Ehrenveteran BKGV",regel:"mind. 40 Jahre Aktivmitglied in einem Chor der CVS",hat:e=>/Kant\.? Ehrenveteran|BKGV/.test(e),fällig:(x,y)=>x.jahre>=40,bald:(x,y)=>x.jahre>=38}];
+/* Webling-Feld «Mitgliedschaft»: Wert je Ernennung (nur MCT-intern; CVBO/SCV/BKGV haben in Webling keinen Wert) */
+const EHR_WEB={mct:"Aktivveteran",ehren:"Ehrenveteran"};
+const WEBMS_FN=SUPA.url+"/functions/v1/chor-webling-ms";
+async function webMs(body){const r=await fetch(WEBMS_FN,{method:"POST",headers:{"Content-Type":"application/json",apikey:SUPA.key},body:JSON.stringify({code:ccode(),...body})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||("Webling: Fehler "+r.status));return j}
+/* Ehrung gilt als erhalten, wenn sie im Stammblatt steht ODER in Webling bei «Mitgliedschaft» eingetragen ist */
+const inWeb=(x,R)=>{const v=EHR_WEB[R.k],ms=(S.ehrWeb||{})[x.id];return!!(v&&ms&&ms.includes(v))};
+const hatE=(x,R)=>R.hat(x.e)||inWeb(x,R);
+/* beim Öffnen der Ehrungen einmal alle aktiven Sänger mit Webling abgleichen */
+function ehrWebAuto(xs){if(S.ehrWebAt&&Date.now()-S.ehrWebAt<10*60000||S.ehrWebBusy||!xs.length)return;S.ehrWebBusy=true;
+  webMs({action:"status",persons:xs.map(x=>x.id)}).then(j=>{S.ehrWeb=S.ehrWeb||{};for(const s of j.status||[])S.ehrWeb[s.person]=s.found?s.ms:null;for(const x of xs)if(!(x.id in S.ehrWeb))S.ehrWeb[x.id]=null;S.ehrWebAt=Date.now();S.ehrWebErr=null})
+    .catch(e=>{S.ehrWebErr=e.message}).finally(()=>{S.ehrWebBusy=false;if(route()[0]==="ehrungen")render()})}
 let ehrData=null;
 function vEhrungen(){if(!isV())return`<p class="muted">Nur für den Vorstand.</p>`;const y=S.ehrJahr||new Date().getFullYear();
   let h=`<button class="btn ghost sm" data-act="go" data-r="mehr" style="margin-bottom:10px">← Mehr</button><div class="row between"><h1 style="margin:0">Ehrungen</h1>${PBTN}</div>
@@ -803,12 +814,63 @@ async function loadEhr(){const el=$("#ehr");if(!el)return;const y=S.ehrJahr||new
   const xs=ehrData.map(p=>{const ex=p.extra||{},e=p.ehrungen||"",vj=(e.match(/\bVeteran\s+(\d{4})/)||[])[1];
     return{...p,e,jahre:p.eintritt?y-new Date(p.eintritt).getFullYear():null,proben:Math.max(num(ex["Anzahl Proben kumuliert"]),num(ex["Proben gesamt"])),vetJahr:vj?+vj:null}});
   const ohne=xs.filter(x=>x.jahre==null);
-  el.innerHTML=EHR_REGELN.map(R=>{const f=xs.filter(x=>x.jahre!=null&&!R.hat(x.e)&&R.fällig(x,y)),b=xs.filter(x=>x.jahre!=null&&!R.hat(x.e)&&!R.fällig(x,y)&&R.bald(x,y));
-    const row=(x,can)=>`<div class="li" style="cursor:default"><div class="grow"><div class="nm">${esc(x.name)} ${esc(x.vorname)}</div><div class="sub">${x.eintritt?"seit "+new Date(x.eintritt).getFullYear()+" · "+x.jahre+" Jahre":""}${x.proben?" · "+x.proben+" Proben":""}${x.vetJahr?" · Veteran "+x.vetJahr:""}${x.stimme?" · "+esc(x.stimme):""}</div></div>${can?`<button class="btn sm primary" data-act="ernennen" data-id="${x.id}" data-t="${esc(R.t)}">Ernennen ${y}</button>`:""}</div>`;
-    return`<div class="card"><h3 style="margin:0">${esc(R.t)}</h3><p class="small muted" style="margin:2px 0 8px">${esc(R.regel)}</p>
-      ${f.length?`<p class="small" style="margin:0"><b>Erfüllt ${y} (${f.length})</b></p><div class="list">${f.map(x=>row(x,true)).join("")}</div>`:`<p class="small muted" style="margin:0">Niemand fällig.</p>`}
-      ${b.length?`<details style="margin-top:6px"><summary class="small" style="cursor:pointer">Bald fällig (${b.length})</summary><div class="list">${b.map(x=>row(x,false)).join("")}</div></details>`:""}</div>`}).join("")
+  S.ehrXs=xs;ehrWebAuto(xs);const W=S.ehrWeb||{};
+  const wst=S.ehrWebBusy?`<div class="note small">⏳ Webling wird abgefragt – bereits eingetragene Ehrungen werden danach ausgeblendet …</div>`:S.ehrWebErr?`<div class="note small">Webling-Abgleich nicht möglich: ${esc(S.ehrWebErr)} – es zählt nur das Stammblatt. <a href="#" data-act="ehrwebreload">nochmals versuchen</a></div>`:S.ehrWebAt?`<p class="small muted" style="margin:0 0 8px">✓ Mit Webling abgeglichen (${new Date(S.ehrWebAt).toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit"})}) – wer in Webling bei «Mitgliedschaft» schon Aktiv- bzw. Ehrenveteran ist, wird nicht nochmals vorgeschlagen. <a href="#" data-act="ehrwebreload">neu abgleichen</a></p>`:"";
+  const wchip=(x,R)=>{const v=EHR_WEB[R.k];if(!v||!(x.id in W))return"";const ms=W[x.id];if(ms===null)return` <span class="chip" title="Mitglieder-ID in Webling nicht gefunden">Webling: nicht gefunden</span>`;
+    if(!ms.includes(v)&&!R.hat(x.e))return"";
+    if(ms.includes(v)&&!R.hat(x.e))return` <span class="chip" style="background:#fff4d6;color:#8a5a00" title="steht in Webling, aber nicht im Stammblatt">nur in Webling: ${esc(v)}</span> <button class="btn sm" data-act="ehrstamm" data-id="${x.id}" data-v="${esc(v)}">ins Stammblatt</button>`;
+    return ms.includes(v)?` <span class="chip" style="background:var(--ok-soft,#e3f3e8);color:var(--ok,#2b6a45)">Webling ✓ ${esc(v)}</span>`:` <span class="chip" style="background:#fdecea;color:#a3261b">Webling: «${esc(v)}» fehlt</span> <button class="btn sm" data-act="ehrwebset" data-id="${x.id}" data-v="${esc(v)}">eintragen</button>`};
+  el.innerHTML=wst+EHR_REGELN.map(R=>{const f=xs.filter(x=>x.jahre!=null&&!hatE(x,R)&&R.fällig(x,y)),b=xs.filter(x=>x.jahre!=null&&!hatE(x,R)&&!R.fällig(x,y)&&R.bald(x,y)),hat=xs.filter(x=>R.hat(x.e)),nurWeb=xs.filter(x=>!R.hat(x.e)&&inWeb(x,R)),neu=hat.filter(x=>x.e.includes(`${R.t} ${y}`));
+    const row=(x,can)=>`<div class="li" style="cursor:default"><div class="grow"><div class="nm">${esc(x.name)} ${esc(x.vorname)}${wchip(x,R)}</div><div class="sub">${x.eintritt?"seit "+new Date(x.eintritt).getFullYear()+" · "+x.jahre+" Jahre":""}${x.proben?" · "+x.proben+" Proben":""}${x.vetJahr?" · Veteran "+x.vetJahr:""}${x.stimme?" · "+esc(x.stimme):""}</div></div>${can?`<button class="btn sm primary" data-act="ernennen" data-id="${x.id}" data-t="${esc(R.t)}" data-k="${R.k}">Ernennen ${y}</button>`:""}</div>`;
+    const wv=EHR_WEB[R.k],miss=wv?hat.filter(x=>x.id in W&&W[x.id]&&!W[x.id].includes(wv)):[];
+    return`<div class="card"><div class="row between"><h3 style="margin:0">${esc(R.t)}</h3><div class="row" style="gap:6px"><button class="btn sm" data-act="ehrpdf" data-k="${R.k}" title="Liste für den Versand als PDF">📄 PDF</button>${wv?`<button class="btn sm" data-act="ehrweb" data-k="${R.k}" title="Webling-Feld «Mitgliedschaft» prüfen">Webling prüfen</button>`:""}</div></div>
+      <p class="small muted" style="margin:2px 0 8px">${esc(R.regel)}${wv?` · Webling «Mitgliedschaft»: <b>${esc(wv)}</b>`:` · kein Eintrag in Webling «Mitgliedschaft» (Verbandsehrung)`}</p>
+      ${neu.length?`<p class="small" style="margin:0"><b>Ernannt ${y} (${neu.length})</b></p><div class="list">${neu.map(x=>row(x,false)).join("")}</div>`:""}
+      ${f.length?`<p class="small" style="margin:6px 0 0"><b>Erfüllt ${y} (${f.length})</b></p><div class="list">${f.map(x=>row(x,true)).join("")}</div>`:`<p class="small muted" style="margin:6px 0 0">Niemand mehr fällig.</p>`}
+      ${b.length?`<details style="margin-top:6px"><summary class="small" style="cursor:pointer">Bald fällig (${b.length})</summary><div class="list">${b.map(x=>row(x,false)).join("")}</div></details>`:""}
+      ${wv&&hat.some(x=>x.id in W)?`<details style="margin-top:6px" ${miss.length?"open":""}><summary class="small" style="cursor:pointer">Webling-Abgleich: ${hat.length} mit «${esc(R.t)}» im Stammblatt · ${miss.length?`<b style="color:#a3261b">${miss.length} fehlen in Webling</b>`:"alle eingetragen ✓"}</summary>
+        ${miss.length?`<div class="list">${miss.map(x=>row(x,false)).join("")}</div><button class="btn sm primary" style="margin-top:6px" data-act="ehrwebsetall" data-k="${R.k}">Alle ${miss.length} in Webling eintragen</button>`:""}</details>`:""}
+      ${nurWeb.length?`<details style="margin-top:6px" open><summary class="small" style="cursor:pointer"><b style="color:#8a5a00">${nurWeb.length} nur in Webling als «${esc(EHR_WEB[R.k])}» eingetragen</b> – werden nicht nochmals vorgeschlagen</summary><div class="list">${nurWeb.map(x=>row(x,false)).join("")}</div></details>`:""}</div>`}).join("")
     +(ohne.length?`<div class="card soft small"><b>Ohne Eintrittsdatum (${ohne.length}):</b> ${ohne.map(x=>esc(x.vorname+" "+x.name)).join(", ")} – bitte im Stammblatt ergänzen.</div>`:"")}
+/* Ernennungen pro Kategorie als PDF im CI des MCT (Druckansicht → «Als PDF speichern») */
+function ehrPdfForm(k){const R=EHR_REGELN.find(r=>r.k===k),y=S.ehrJahr||new Date().getFullYear(),xs=S.ehrXs||[];if(!R)return;
+  const neu=xs.filter(x=>x.e.includes(`${R.t} ${y}`)),f=xs.filter(x=>x.jahre!=null&&!hatE(x,R)&&R.fällig(x,y)),list=[...neu.map(x=>({x,st:"ernannt"})),...f.map(x=>({x,st:"erfüllt"}))];
+  modal(`<h2>${esc(R.t)} ${y} – PDF</h2><p class="small muted">Wähle die Sänger für die Liste. Mit Empfänger wird es ein Brief (z.B. an den Verband), sonst eine Liste.</p>
+    ${list.length?`<div class="list" style="max-height:220px;overflow:auto">${list.map(({x,st})=>`<label class="li" style="cursor:pointer"><input type="checkbox" class="ehrsel" value="${x.id}" checked><div class="grow"><div class="nm">${esc(x.name)} ${esc(x.vorname)}</div><div class="sub">${st==="ernannt"?"ernannt "+y:"erfüllt "+y}${x.jahre!=null?" · "+x.jahre+" Jahre":""}</div></div></label>`).join("")}</div>`:`<div class="note">Für ${y} ist in dieser Kategorie niemand ernannt oder fällig.</div>`}
+    <div style="display:grid;gap:6px;margin-top:10px"><label class="small muted">Empfänger (optional, Adresse für Fensterkuvert)</label><textarea id="ehrTo" class="input" rows="4" placeholder="${/cvbo|scv|bkgv/.test(k)?"z.B. Chorvereinigung Berner Oberland&#10;Veteranenobmann&#10;Strasse&#10;PLZ Ort":"leer = interne Liste"}"></textarea>
+    <label class="small muted">Text (optional)</label><textarea id="ehrTxt" class="input" rows="3">${esc(R.k==="mct"||R.k==="ehren"?`Der Ernennungsausschuss beantragt für ${y} die Ernennung folgender Sänger zum ${R.t}:`:`Wir melden Ihnen für ${y} folgende Sänger des Männerchors Thun zur Ernennung zum ${R.t} an:`)}</textarea>
+    <label class="row small"><input type="checkbox" id="ehrAdr" checked> Geburtsdatum und Adresse aufführen</label></div>
+    <div class="row" style="margin-top:12px"><button class="btn primary" data-act="ehrpdfgo" data-k="${k}">📄 PDF erstellen</button><button class="btn ghost" data-act="close">Abbrechen</button></div>`)}
+function ehrPdfHTML(k,ids,to,txt,adr){const R=EHR_REGELN.find(r=>r.k===k),y=S.ehrJahr||new Date().getFullYear(),xs=(S.ehrXs||[]).filter(x=>ids.includes(x.id)).sort((a,b)=>a.name.localeCompare(b.name)||a.vorname.localeCompare(b.vorname));
+  const cur=b=>!b.bis||+b.bis>=y,who=re=>{const b=(S.board||[]).find(b=>re.test(b.funktion||"")&&cur(b));return b?b.name:""};
+  const pr=who(/^Präsident$/),ob=who(/Obmann Ernennungsausschuss/)||who(/Obmann Veteranen/),obT=who(/Obmann Ernennungsausschuss/)?"Obmann Ernennungsausschuss":"Obmann Veteranen";
+  const d=x=>x?new Date(x).toLocaleDateString("de-CH",{day:"2-digit",month:"2-digit",year:"numeric"}):"–",mctK=R.k==="mct"||R.k==="ehren";
+  const rows=xs.map((x,i)=>`<tr><td class="c">${i+1}</td><td><b>${esc(x.name)}</b> ${esc(x.vorname)}${x.stimme?`<br><span class="g">${esc(x.stimme)}</span>`:""}</td>${adr?`<td>${d(x.geburtsdatum)}</td><td>${esc(x.strasse||"")}${x.plz||x.ort?`<br>${esc((x.plz||"")+" "+(x.ort||""))}`:""}</td>`:""}<td class="c">${x.eintritt?new Date(x.eintritt).getFullYear():"–"}</td><td class="c">${x.jahre!=null?x.jahre:"–"}</td>${mctK?`<td class="c">${x.proben||"–"}</td>`:""}${R.k==="ehren"?`<td class="c">${x.vetJahr||"–"}</td>`:""}</tr>`).join("");
+  const css=`@page{size:A4;margin:16mm 18mm 20mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{margin:0;font-family:Helvetica,Arial,sans-serif;color:#1f1b18;font-size:10pt;line-height:1.4;background:#fff}
+  .bar0{position:sticky;top:0;background:#1f1b18;color:#fff;padding:10px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13px}.bar0 button{background:#DE1034;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-weight:bold;font-size:14px;cursor:pointer}
+  @media print{.bar0{display:none}}@media screen{body{background:#ddd}.pg{background:#fff;width:210mm;min-height:297mm;margin:12px auto;padding:16mm 18mm 20mm;box-shadow:0 2px 8px rgba(0,0,0,.2)}}
+  .pg{position:relative}.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.2pt solid #DE1034;padding-bottom:3mm;margin-bottom:8mm}.hd img{height:17mm}.hd .ad{text-align:right;font-size:8.5pt;color:#595959;line-height:1.35}.hd .ad b{color:#DE1034;font-size:10pt}
+  .to{min-height:30mm;margin:0 0 8mm;white-space:pre-line;font-size:10.5pt}.dt{margin:0 0 6mm;color:#595959}
+  h1{color:#DE1034;font-size:15pt;margin:0 0 2mm}.rg{color:#595959;font-size:9pt;margin:0 0 5mm}.tx{margin:0 0 5mm;white-space:pre-line}
+  table{width:100%;border-collapse:collapse;font-size:9pt}th{background:#f3eee9;border-bottom:1pt solid #DE1034;text-align:left;padding:1.6mm 2mm;font-size:8.5pt}td{padding:1.6mm 2mm;border-bottom:.3pt solid #ddd;vertical-align:top}tr{break-inside:avoid}.c{text-align:center}.g{color:#595959;font-size:8pt}
+  .sum{margin:3mm 0 0;font-size:9pt;color:#595959}.sig{display:flex;gap:14mm;margin-top:16mm;break-inside:avoid}.sig div{flex:1;border-top:.6pt solid #1f1b18;padding-top:1.5mm;font-size:9pt}.sig b{display:block}
+  .ft{margin-top:12mm;border-top:.6pt solid #DE1034;padding-top:2mm;font-size:7.5pt;color:#595959;display:flex;justify-content:space-between}`;
+  return`<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(R.t)} ${y} – Männerchor Thun</title><style>${css}</style></head><body>
+  <div class="bar0"><button onclick="window.print()">🖨 Drucken / Als PDF speichern</button><span>A4 hoch · bei Chrome/Edge unter «Weitere Einstellungen» «Hintergrundgrafiken» einschalten</span></div>
+  <div class="pg"><div class="hd"><img src="${LOGO}" alt="Männerchor Thun"><div class="ad"><b>Männerchor Thun 1829</b><br>3600 Thun<br>praesident@mcthun.com · maennerchorthun.ch</div></div>
+  ${to?`<div class="to">${esc(to)}</div>`:""}<p class="dt">Thun, ${new Date().toLocaleDateString("de-CH",{day:"numeric",month:"long",year:"numeric"})}</p>
+  <h1>${to?"Ernennung zum ":""}${esc(R.t)} ${y}</h1><p class="rg">Voraussetzung: ${esc(R.regel)}</p>${txt?`<p class="tx">${esc(txt)}</p>`:""}
+  <table><tr><th class="c">Nr.</th><th>Name, Vorname</th>${adr?"<th>Geburtsdatum</th><th>Adresse</th>":""}<th class="c">Aktiv seit</th><th class="c">Aktivjahre</th>${mctK?"<th class=\"c\">Proben</th>":""}${R.k==="ehren"?"<th class=\"c\">Veteran seit</th>":""}</tr>${rows||`<tr><td colspan="8" class="g">keine Einträge</td></tr>`}</table>
+  <p class="sum">${xs.length} Sänger · ${mctK?"Aktivjahre und Proben":"Aktivjahre"} gemäss Mitgliederverwaltung des Männerchors Thun, Stand ${new Date().toLocaleDateString("de-CH")}${mctK?"":" · Jahre in anderen Chören der CVS sind nicht berücksichtigt"}</p>
+  ${to?"<p style=\"margin-top:6mm\">Freundliche Grüsse<br>Männerchor Thun 1829</p>":""}
+  <div class="sig"><div><b>${esc(pr)}</b>Präsident</div><div><b>${esc(ob)}</b>${obT}</div></div>
+  <div class="ft"><span>Männerchor Thun 1829 · Veteranen-Ernennungen ${y}</span><span>${esc(R.t)}</span></div></div></body></html>`}
+async function ehrWebCheck(k){const R=EHR_REGELN.find(r=>r.k===k),y=S.ehrJahr||new Date().getFullYear(),xs=S.ehrXs||[];
+  const ps=xs.filter(x=>R.hat(x.e)||(x.jahre!=null&&R.fällig(x,y))).map(x=>x.id);if(!ps.length)return toast("Niemand zu prüfen");
+  toast("Webling wird abgefragt …");const j=await webMs({action:"status",persons:ps});S.ehrWeb=S.ehrWeb||{};for(const s of j.status||[])S.ehrWeb[s.person]=s.found?s.ms:null;
+  for(const id of ps)if(!(id in S.ehrWeb))S.ehrWeb[id]=null;render();const v=EHR_WEB[k],miss=xs.filter(x=>R.hat(x.e)&&S.ehrWeb[x.id]&&!S.ehrWeb[x.id].includes(v)).length;toast(miss?`${miss} Ernennung${miss>1?"en":""} fehlen in Webling`:"Webling stimmt ✓")}
+async function ehrWebSet(id,v){const j=await webMs({action:"set",person:id,value:v});S.ehrWeb=S.ehrWeb||{};S.ehrWeb[id]=j.ms||[];return j}
 
 /* ---------- Kalender-Abo ---------- */
 const ICS_FN=SUPA.url+"/functions/v1/chor-ics";
@@ -1311,9 +1373,24 @@ const A={
   pasnein:d=>rpc("chor_passiv_entscheid",{p_code:S.code,p_id:d.id,p_entscheid:"nein",p_event:d.e||null}).then(()=>{toast("Abgelehnt");loadPassiv(d.e)}).catch(e=>toast(e.message)),
   pasreset:d=>{if(!confirm("Entscheid zurücksetzen (wieder offen)?"))return;const ev=route()[1];rpc("chor_passiv_entscheid",{p_code:S.code,p_id:d.id,p_entscheid:"offen"}).then(()=>loadPassiv(ev)).catch(e=>toast(e.message))},
   printbrief:d=>printBrief(d.n),
-  ernennen:async d=>{const y=S.ehrJahr||new Date().getFullYear(),x=ehrData.find(p=>p.id===d.id),txt=`${d.t} ${y}`;if(!confirm(`${x.vorname} ${x.name} zum «${d.t}» ${y} ernennen?\nDer Eintrag kommt ins Stammblatt und in die History.`))return;
+  ernennen:async d=>{const y=S.ehrJahr||new Date().getFullYear(),x=ehrData.find(p=>p.id===d.id),txt=`${d.t} ${y}`;if(!confirm(`${x.vorname} ${x.name} zum «${d.t}» ${y} ernennen?\nDer Eintrag kommt ins Stammblatt und in die History${EHR_WEB[d.k]?` und in Webling bei «Mitgliedschaft» («${EHR_WEB[d.k]}»)`:""}.`))return;
     try{await rpc("chor_history_save",{p_code:S.code,p_id:null,p_person:x.id,p_jahr:y,p_datum:null,p_art:"Ehrung",p_text:txt});
-      await rpc("chor_member_save",{p_code:S.code,p_person:x.id,p_data:{ehrungen:x.ehrungen?x.ehrungen+" · "+txt:txt}});ehrData=null;render();toast(`${x.vorname} ${x.name}: ${txt} eingetragen`)}catch(e){toast(e.message)}},
+      await rpc("chor_member_save",{p_code:S.code,p_person:x.id,p_data:{ehrungen:x.ehrungen?x.ehrungen+" · "+txt:txt}});ehrData=null;render();toast(`${x.vorname} ${x.name}: ${txt} eingetragen`);
+      const wv=EHR_WEB[d.k];if(wv){try{const j=await ehrWebSet(x.id,wv);toast(`${x.vorname} ${x.name}: ${txt} eingetragen · Webling «${wv}» ${j.schon?"war schon gesetzt":"ergänzt"} ✓`)}catch(e){toast(`Stammblatt ✓ – Webling: ${e.message}`)}render()}}catch(e){toast(e.message)}},
+  ehrpdf:d=>ehrPdfForm(d.k),
+  ehrpdfgo:d=>{const ids=[...document.querySelectorAll(".ehrsel")].filter(c=>c.checked).map(c=>c.value);if(!ids.length)return toast("Bitte mindestens einen Sänger wählen");
+    const html=ehrPdfHTML(d.k,ids,($("#ehrTo")?.value||"").trim(),($("#ehrTxt")?.value||"").trim(),$("#ehrAdr")?.checked);closeModal();
+    const w=window.open("","_blank");if(!w)return toast("Pop-up blockiert – bitte Pop-ups für die Chor-App erlauben");w.document.open();w.document.write(html);w.document.close();setTimeout(()=>{try{w.focus();w.print()}catch(e){}},600)},
+  ehrweb:d=>ehrWebCheck(d.k).catch(e=>toast(e.message)),
+  ehrwebreload:()=>{S.ehrWebAt=0;S.ehrWebErr=null;render()},
+  ehrstamm:async d=>{const x=(S.ehrXs||[]).find(p=>p.id===d.id);if(!x||!confirm(`${x.vorname} ${x.name}: «${d.v}» aus Webling ins Stammblatt übernehmen?`))return;
+    try{await rpc("chor_member_save",{p_code:S.code,p_person:x.id,p_data:{ehrungen:x.ehrungen?x.ehrungen+", "+d.v:d.v}});ehrData=null;render();toast("Im Stammblatt ergänzt")}catch(e){toast(e.message)}},
+  ehrwebset:async d=>{const x=(S.ehrXs||[]).find(p=>p.id===d.id);if(!confirm(`${x?x.vorname+" "+x.name:"Person"}: «${d.v}» in Webling bei «Mitgliedschaft» ergänzen?`))return;
+    try{const j=await ehrWebSet(d.id,d.v);render();toast(j.ok?`Webling «${d.v}» ${j.schon?"war schon gesetzt":"ergänzt"} ✓`:"Webling: Wert nicht übernommen")}catch(e){toast(e.message)}},
+  ehrwebsetall:async d=>{const R=EHR_REGELN.find(r=>r.k===d.k),v=EHR_WEB[d.k],W=S.ehrWeb||{},miss=(S.ehrXs||[]).filter(x=>R.hat(x.e)&&W[x.id]&&!W[x.id].includes(v));
+    if(!miss.length||!confirm(`Bei ${miss.length} Sängern «${v}» in Webling ergänzen?`))return;let ok=0,err=[];
+    for(const x of miss){toast(`Webling ${ok+err.length+1}/${miss.length}: ${x.vorname} ${x.name}`);try{const j=await ehrWebSet(x.id,v);if(j.ok)ok++;else err.push(x.name)}catch(e){err.push(`${x.name} (${e.message})`)}}
+    render();toast(`${ok} in Webling eingetragen${err.length?" · Fehler: "+err.join(", "):""}`)},
   dlone:d=>{const x=S.files.find(f=>f.id===d.id);dlOne(x).catch(e=>toast(e.message))},
   dlmine:()=>dlZip(S.files.filter(isMine).sort((a,b)=>(a.lied||"").localeCompare(b.lied||"")),`MCT Unterlagen ${S.me.stimme}.zip`),
   dllied:d=>dlZip(S.files.filter(x=>(x.lied||"Allgemein")===d.l&&(x.ordner||"")===(d.o||"")&&isMine(x)),`${safeName(d.l)} – ${S.me.stimme}.zip`),
