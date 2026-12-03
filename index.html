@@ -337,7 +337,7 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAANAAAABpCAYAAABLYa3JAA
 /* ================= MCT Chor-App =================
    Für die aktiven Sänger des Männerchors Thun. Daten in Supabase (gleiche Datenbank wie die Herrenabend-App),
    Zugriff nur über geprüfte Funktionen mit dem persönlichen Code. Dateien im privaten Speicher «chor». */
-const APP_VERSION="3.37"; /* bei jeder Änderung erhöhen */
+const APP_VERSION="3.38"; /* bei jeder Änderung erhöhen */
 const SUPA={url:"https://tvygwnawrkxdhzghxgfv.supabase.co",key:"sb_publishable_yO40Pv19n6Wq0Wh769VZCg_q9BRTBvd"};
 const FILES_FN=SUPA.url+"/functions/v1/chor-files",WEBLING_FN=SUPA.url+"/functions/v1/chor-webling";
 const PUSH_FN=SUPA.url+"/functions/v1/chor-push",VAPID_PUBLIC="BNWkxTW3k3B7aTQY4r7nJ5VxkPL57BxlhuReulrRmmi8KPKTEZeYG52AFhSLN5o5Gs-Lhr5fqoMqBqqpBMyywEo";
@@ -786,11 +786,11 @@ async function pasSync(evId){try{const r=await fetch(WEBLING_FN,{method:"POST",h
 
 /* ---------- Ehrungen: Veteranen-Ernennungen (Regeln MCT, CVBO, BKGV, SCV) ---------- */
 const EHR_REGELN=[
-  {k:"mct",t:"Veteran MCT",regel:"mind. 20 Jahre und 620 Proben, spätestens nach 30 Jahren",hat:e=>/\bVeteran\s+\d{4}|Aktivveteran/.test(e),fällig:(x,y)=>x.jahre>=30||(x.jahre>=20&&x.proben>=620),bald:(x,y)=>x.jahre>=18},
-  {k:"ehren",t:"Ehrenveteran MCT",regel:"mind. 20 Jahre Veteran und in dieser Zeit 320 Proben (Proben bitte prüfen)",hat:e=>/(^|[,·]\s*)Ehrenveteran/.test(e),fällig:(x,y)=>x.vetJahr&&y-x.vetJahr>=20,bald:(x,y)=>x.vetJahr&&y-x.vetJahr>=18},
-  {k:"cvbo",t:"Veteran CVBO",regel:"mind. 30 Jahre Aktivmitglied in einem Chor der CVS",hat:e=>/Amtsveteran|CVBO/.test(e),fällig:(x,y)=>x.jahre>=30,bald:(x,y)=>x.jahre>=28},
-  {k:"scv",t:"Veteran SCV",regel:"mind. 35 Jahre Aktivmitglied in einem Chor der CVS",hat:e=>/Veteran Schweiz|SCV/.test(e),fällig:(x,y)=>x.jahre>=35,bald:(x,y)=>x.jahre>=33},
-  {k:"bkgv",t:"Ehrenveteran BKGV",regel:"mind. 40 Jahre Aktivmitglied in einem Chor der CVS",hat:e=>/Kant\.? Ehrenveteran|BKGV/.test(e),fällig:(x,y)=>x.jahre>=40,bald:(x,y)=>x.jahre>=38}];
+  {k:"mct",t:"Veteran MCT",regel:"mind. 20 Jahre und 620 Proben, spätestens nach 30 Jahren",hat:e=>/(^|[,·]\s*)Veteran(\s+MCT)?\s+\d{4}|Aktivveteran/.test(e),fällig:(x,y)=>x.jahre>=30||(x.jahre>=20&&x.proben>=620),bald:(x,y)=>x.jahre>=18},
+  {k:"ehren",t:"Ehrenveteran MCT",regel:"mind. 20 Jahre Veteran und in dieser Zeit 320 Proben (Proben bitte prüfen)",hat:e=>/(^|[,·]\s*)Ehrenveteran(?!\s*BKGV)/.test(e),fällig:(x,y)=>x.vetJahr&&y-x.vetJahr>=20,bald:(x,y)=>x.vetJahr&&y-x.vetJahr>=18},
+  {k:"cvbo",t:"Veteran CVBO",regel:"mind. 30 Jahre Aktivmitglied in einem Chor der CVS · früher «Amtsveteran» (Chorvereinigung Berner Oberland)",hat:e=>/Amtsveteran|CVBO/.test(e),fällig:(x,y)=>x.jahre>=30,bald:(x,y)=>x.jahre>=28},
+  {k:"scv",t:"Veteran SCV",regel:"mind. 35 Jahre Aktivmitglied in einem Chor der CVS · früher «Veteran Schweiz. Chorvereinigung»",hat:e=>/Veteran Schweiz|SCV/.test(e),fällig:(x,y)=>x.jahre>=35,bald:(x,y)=>x.jahre>=33},
+  {k:"bkgv",t:"Ehrenveteran BKGV",regel:"mind. 40 Jahre Aktivmitglied in einem Chor der CVS · früher «Kant. Ehrenveteran» (Bernischer Kantonalgesangverband)",hat:e=>/Kant\.? Ehrenveteran|BKGV/.test(e),fällig:(x,y)=>x.jahre>=40,bald:(x,y)=>x.jahre>=38}];
 /* Webling-Feld «Mitgliedschaft»: Wert je Ernennung (nur MCT-intern; CVBO/SCV/BKGV haben in Webling keinen Wert) */
 const EHR_WEB={mct:"Aktivveteran",ehren:"Ehrenveteran"};
 const WEBMS_FN=SUPA.url+"/functions/v1/chor-webling-ms";
@@ -811,7 +811,7 @@ function vEhrungen(){if(!isV())return`<p class="muted">Nur für den Vorstand.</p
 async function loadEhr(){const el=$("#ehr");if(!el)return;const y=S.ehrJahr||new Date().getFullYear();
   try{ehrData=ehrData||await rpc("chor_ehrungen_daten",{p_code:S.code})}catch(e){el.innerHTML=`<p class="muted">${esc(e.message)}</p>`;return}
   const num=v=>{const n=parseInt(String(v||"").replace(/\D/g,""));return isNaN(n)?0:n};
-  const xs=ehrData.map(p=>{const ex=p.extra||{},e=p.ehrungen||"",vj=(e.match(/\bVeteran\s+(\d{4})/)||[])[1];
+  const xs=ehrData.map(p=>{const ex=p.extra||{},e=[p.ehrungen,p.history].filter(Boolean).join(" · "),vj=(e.match(/(?:^|[,·]\s*)Veteran(?:\s+MCT)?\s+(\d{4})/)||[])[1];
     return{...p,e,jahre:p.eintritt?y-new Date(p.eintritt).getFullYear():null,proben:Math.max(num(ex["Anzahl Proben kumuliert"]),num(ex["Proben gesamt"])),vetJahr:vj?+vj:null}});
   const ohne=xs.filter(x=>x.jahre==null);
   S.ehrXs=xs;ehrWebAuto(xs);const W=S.ehrWeb||{};
