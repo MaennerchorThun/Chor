@@ -327,7 +327,7 @@ const LOGO0="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvM
 /* ================= Chor-Plattform (White-Label der Chor-App) =================
    Ein Chor = ein Mandant. Branding (Name, Logo, Farbe) kommt aus der Datenbank (cp.tenants).
    Daten im abgeschotteten Bereich «cp» (Zeilenschutz pro Mandant), Zugriff nur über cp_-Funktionen mit dem persönlichen Code. */
-const APP_VERSION="1.7"; /* bei jeder Änderung erhöhen */
+const APP_VERSION="1.8"; /* bei jeder Änderung erhöhen */
 const SUPA={url:"https://tvygwnawrkxdhzghxgfv.supabase.co",key:"sb_publishable_yO40Pv19n6Wq0Wh769VZCg_q9BRTBvd"};
 const FILES_FN=SUPA.url+"/functions/v1/cp-files";
 const PUSH_FN=SUPA.url+"/functions/v1/cp-push",VAPID_PUBLIC="BNWkxTW3k3B7aTQY4r7nJ5VxkPL57BxlhuReulrRmmi8KPKTEZeYG52AFhSLN5o5Gs-Lhr5fqoMqBqqpBMyywEo";
@@ -687,7 +687,7 @@ function evForm(e){const d=e||{};const st=d.start?isoLocal(d.start):isoLocal(new
     </div><div class="row" style="margin-top:12px"><button class="btn primary" data-act="evsave" data-id="${e?e.id:""}">Speichern</button><button class="btn ghost" data-act="close">Abbrechen</button></div>`)}
 
 function postInfo(p){const a=P(p.person_id);return`<div class="card" style="border-left:4px solid var(--brand)"><div class="row between"><b class="small">📢 ${esc(full(a)||"Vorstand")}</b><span class="small muted">${p.pinned?"📌 ":""}${fDateY(p.created_at)}</span></div><p style="margin:6px 0 0;white-space:pre-wrap">${linkify(p.text)}</p>
-  ${isV()?`<div class="row" style="margin-top:6px"><button class="btn sm ghost" data-act="ppin" data-id="${p.id}">${p.pinned?"Lösen":"Anheften"}</button><button class="btn sm ghost" data-act="pdel" data-id="${p.id}">Löschen</button></div>`:""}</div>`}
+  <div class="row" style="margin-top:6px"><button class="btn sm ghost" data-act="postwa" data-id="${p.id}" title="In WhatsApp teilen (Chor-Gruppe oder Kontakte wählen)">💬 WhatsApp</button>${isV()?`<button class="btn sm ghost" data-act="ppin" data-id="${p.id}">${p.pinned?"Lösen":"Anheften"}</button><button class="btn sm ghost" data-act="pdel" data-id="${p.id}">Löschen</button>`:""}</div></div>`}
 const linkify=t=>esc(t).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>');
 function vChat(){S.unread=0;renderTabs();
   const infos=S.posts.filter(p=>p.kind==="info").sort((a,b)=>(b.pinned-a.pinned)||D(b.created_at)-D(a.created_at));
@@ -1424,6 +1424,15 @@ function printDoc(){const app=$("#app");if(!app)return;const h1=app.querySelecto
   const done=()=>{document.title=prevTitle;window.removeEventListener("afterprint",done)};window.addEventListener("afterprint",done);
   setTimeout(()=>window.print(),50)}
 function imgSmall(file,max){return new Promise((ok,no)=>{const fr=new FileReader();fr.onerror=()=>no(new Error("Bild konnte nicht gelesen werden"));fr.onload=()=>{const im=new Image();im.onerror=()=>no(new Error("Kein gültiges Bild"));im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);let u=c.toDataURL("image/png");if(u.length>380000)u=c.toDataURL("image/jpeg",0.85);ok(u)};im.src=fr.result};fr.readAsDataURL(file)})}
+/* Gratulation für die WhatsApp-Gruppe des Chors (3. Person, wechselnder Text) */
+function cgGroupText(m,age,late){const fem=(S.board||[]).some(b=>b.person_id===m.id&&!b.bis&&/(in|frau)\b/i.test(b.funktion||""));
+  const dup=S.members.filter(x=>x.vorname===m.vorname).length>1,v=dup?full(m):m.vorname,sein=fem?"ihren":"seinen",A=age?age+". ":"",rund=age&&age%10===0,halb=age&&age%5===0&&!rund;
+  const anf=late?[`Nachträglich herzliche Gratulation an ${v} zum ${A}Geburtstag! 🎉`,`Etwas verspätet, aber von Herzen: alles Gute, ${v}, zum ${A}Geburtstag! 🎂`,`${v} hat vor ein paar Tagen ${age?sein+" "+age+". ":""}Geburtstag gefeiert – nachträglich alles Gute! 🥂`]
+    :[`🎂 Heute feiert ${v} ${age?sein+" "+age+". Geburtstag":"Geburtstag"}!`,`🎉 ${v} hat heute Geburtstag${age?` – ${age} Jahre`:""}!`,`Happy Birthday, ${v}! 🎈${age?` Heute sind es ${age} Jahre.`:""}`,`🥂 Ein Hoch auf ${v}: heute ist ${fem?"ihr":"sein"} ${A}Geburtstag!`];
+  const extra=rund?[`Ein runder Geburtstag – das verdient ein ganz besonderes Ständchen! 🎶`,`Ein schönes Jubiläum!`]:halb?[`Ein halbrunder – auch das wird gefeiert!`]:[""];
+  const wunsch=[`Herzliche Gratulation und alles Gute im neuen Lebensjahr!`,`Wir wünschen dir einen wunderschönen Tag, gute Gesundheit und viel Freude.`,`Der ganze Chor gratuliert herzlich – geniess deinen Tag!`,`Auf dich – und auf viele weitere gemeinsame Proben! 🎶`,`Bleib gesund und munter – wir freuen uns auf die nächste Probe mit dir.`,`Lass dich heute so richtig feiern!`];
+  const gruss=[`Herzliche Grüsse\n${S.me.vorname}`,`${cgPick(["🎶","🎵","🥂"])} ${S.me.vorname}`,`Im Namen des ganzen Chors\n${S.me.vorname}`];
+  const e=cgPick(extra);return`${cgPick(anf)}${e?" "+e:""} ${cgPick(wunsch)}\n\n${cgPick(gruss)}`}
 /* Gratulationstexte: jedes Mal anders zusammengesetzt (Anfang, Wunsch, Chor-Satz, Gruss) */
 const cgPick=a=>a[Math.floor(Math.random()*a.length)];
 function cgText(m,age,late){const A=age?age+". ":"",rund=age&&age%10===0,halb=age&&age%5===0&&!rund;
@@ -1532,15 +1541,18 @@ const A={
     const age=m.jg?((b&&late?new Date().getFullYear():b?b.d.getFullYear():new Date().getFullYear())-m.jg):null;
     S.cg={m,age,late};const txt=cgText(m,age,late);
     modal(`<h2>🎂 ${esc(full(m))}${age?` – ${age} Jahre`:""}</h2><textarea id="ctxt" class="input" style="min-height:150px">${esc(txt)}</textarea><button class="btn sm ghost" data-act="congratsnew" style="margin-top:4px">🔀 Anderer Text</button>
-      <div style="display:grid;gap:8px;margin-top:10px"><button class="btn primary" data-act="congratsend" data-id="${d.id}">🎵 In der Chor-App gratulieren <span class="small" style="font-weight:400">(Chat & Startseite)</span></button><div id="cways" class="small muted">Weitere Wege werden geladen …</div></div>
+      <div style="display:grid;gap:8px;margin-top:10px"><button class="btn primary" data-act="congratsend" data-id="${d.id}">🎵 In der Chor-App gratulieren <span class="small" style="font-weight:400">(Chat & Startseite)</span></button><div id="cways" class="small muted">Weitere Wege werden geladen …</div>
+        <button class="btn" data-act="congratsgrp">💬 In der WhatsApp-Gruppe des Chors gratulieren</button><p class="small muted" style="margin:-4px 0 0">Öffnet WhatsApp mit einem eigenen Gruppentext (jedes Mal anders) – dort die Chor-Gruppe wählen.</p></div>
       <button class="btn ghost" data-act="close" style="margin-top:10px;width:100%">Schliessen</button>`);
     let c=null;try{c=await rpc("chor_bday_contact",{p_code:S.code,p_person:d.id})}catch(e){}
     const box=$("#cways");if(!box)return;const tel=c&&c.tel?String(c.tel).replace(/[^\d+]/g,""):"";const wa=tel?(tel.startsWith("00")?"+"+tel.slice(2):tel.startsWith("0")?"+41"+tel.slice(1):tel).replace("+",""):"";
     box.className="";box.style.cssText="display:grid;gap:8px";
-    box.innerHTML=[wa?`<a class="btn" data-cw="wa" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=">WhatsApp</a>`:"",tel?`<a class="btn" data-cw="sms" href="sms:${tel}?&body=">SMS</a>`:"",
+    box.innerHTML=[wa?`<a class="btn" data-cw="wa" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=">💬 WhatsApp an ${esc(m.vorname)}</a>`:`<a class="btn" data-cw="wa" target="_blank" rel="noopener" href="https://wa.me/?text=">💬 WhatsApp (Kontakt selbst wählen)</a>`,tel?`<a class="btn" data-cw="sms" href="sms:${tel}?&body=">SMS</a>`:"",
       c&&c.email?`<a class="btn" data-cw="mail" href="mailto:${esc(c.email)}?subject=${encodeURIComponent(cgPick(["Herzliche Gratulation","Alles Gute","Happy Birthday","Herzlichen Glückwunsch"])+(age?" zum "+age+". Geburtstag":" zum Geburtstag"))}&body=">E-Mail</a>`:"",tel?`<a class="btn ghost" href="tel:${tel}">Anrufen</a>`:""].filter(Boolean).join("")||`<p class="small muted" style="margin:0">Keine Telefonnummer oder E-Mail hinterlegt.</p>`;
     const upd=()=>{const t=encodeURIComponent($("#ctxt").value);box.querySelectorAll("a[data-cw]").forEach(a=>{a.href=a.href.replace(/(text=|body=)[^&]*$/,"$1"+t)})};upd();$("#ctxt").oninput=upd},
   congratsnew:()=>{const c=S.cg;if(!c)return;const el=$("#ctxt");let t,i=0;do{t=cgText(c.m,c.age,c.late)}while(t===el.value&&++i<5);el.value=t;if(el.oninput)el.oninput()},
+  congratsgrp:()=>{const c=S.cg;if(!c)return;waShare(cgGroupText(c.m,c.age,c.late))},
+  postwa:d=>{const p=S.posts.find(x=>x.id===d.id);if(!p)return;waShare(`${p.text}\n\n${chorName()} · App: ${appLink()}`)},
   congratsend:d=>{const t=$("#ctxt").value;closeModal();call("chor_congratulate",{p_person:d.id,p_text:t},"Gratulation gesendet 🎉").catch(()=>{})},
   upnew:()=>upForm(),upload:()=>doUpload(),
   open:async d=>{const x=S.files.find(f=>f.id===d.id);const w=window.open("","_blank");try{const u=await urlFor(x);if(w)w.location=u;else location.href=u}catch(e){if(w)w.close();toast(e.message)}},
