@@ -337,7 +337,7 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAANAAAABpCAYAAABLYa3JAA
 /* ================= MCT Chor-App =================
    Für die aktiven Sänger des Männerchors Thun. Daten in Supabase (gleiche Datenbank wie die Herrenabend-App),
    Zugriff nur über geprüfte Funktionen mit dem persönlichen Code. Dateien im privaten Speicher «chor». */
-const APP_VERSION="3.40"; /* bei jeder Änderung erhöhen */
+const APP_VERSION="3.41"; /* bei jeder Änderung erhöhen */
 const SUPA={url:"https://tvygwnawrkxdhzghxgfv.supabase.co",key:"sb_publishable_yO40Pv19n6Wq0Wh769VZCg_q9BRTBvd"};
 const FILES_FN=SUPA.url+"/functions/v1/chor-files",WEBLING_FN=SUPA.url+"/functions/v1/chor-webling";
 const PUSH_FN=SUPA.url+"/functions/v1/chor-push",VAPID_PUBLIC="BNWkxTW3k3B7aTQY4r7nJ5VxkPL57BxlhuReulrRmmi8KPKTEZeYG52AFhSLN5o5Gs-Lhr5fqoMqBqqpBMyywEo";
@@ -481,11 +481,14 @@ const prSum=()=>{const ps=evPeople||[],er=ps.filter(p=>p.praesent!=null);return 
 async function loadEvPeople(e){const el=$("#evpeople");if(!el)return;
   try{evPeople=await rpc("chor_event_people",{p_code:S.code,p_event:e.id})}catch(err){el.innerHTML=`<p class="muted small">${esc(err.message)}</p>`;return}
   const past=D(e.start)<new Date(),grp=[["ja","Dabei"],["vielleicht","Vielleicht"],["nein","Nicht dabei"],[null,"Keine Rückmeldung"]];
+  /* Vergangene Termine: nach tatsächlicher Präsenz gruppieren (erfasst – sonst gilt die Zusage); die Rückmeldung steht klein dabei */
+  const da=p=>p.praesent??(p.status==="ja"),RM={ja:"hatte zugesagt",nein:"hatte abgesagt",vielleicht:"hatte «vielleicht» gemeldet"},rm=p=>RM[p.status]||"ohne Rückmeldung";
   const byStimme=st=>STIMMEN.map(s=>`${s}: ${evPeople.filter(p=>p.status===st&&p.stimme===s).length}`).join(" · ");
-  let h=`<div class="sec-h"><h2>Wer kommt?</h2><span class="small muted">${evPeople.filter(p=>p.status==="ja").length} von ${evPeople.length}</span></div>`;
-  if(isV()&&past)h+=`<div class="card soft small"><div id="prsum" style="margin-bottom:6px">${prSum()}</div><b>Präsenz erfassen:</b> Häkchen = war anwesend – <b>jedes Häkchen wird sofort gespeichert</b>. Die Gruppen unten (Dabei, Nicht dabei, Keine Rückmeldung) zeigen die Rückmeldung <i>vor</i> dem Termin und ändern sich dadurch nicht. Solange für einen Termin nichts erfasst ist, zählt in der Statistik die Zusage.${evPeople.some(p=>p.praesent!=null)?"":`<div class="row" style="margin-top:8px"><button class="btn sm primary" data-act="presave" data-id="${e.id}">Alle Zusagen als anwesend speichern</button></div>`}</div>`;
-  for(const[st,l]of grp){const ps=evPeople.filter(p=>p.status===st);if(!ps.length)continue;
-    h+=`<div class="card"><div class="row between"><h3 style="margin:0">${l} (${ps.length})</h3></div>${st==="ja"?`<p class="small muted" style="margin:4px 0 0">${byStimme("ja")}</p>`:""}<div class="list">${ps.map(p=>`<div class="li" style="cursor:default"><div class="av">${ini(p)}</div><div class="grow"><div class="nm">${esc(full(p))}</div><div class="sub">${esc(p.stimme||"")}${p.grund?` · ${esc(p.grund)}`:""}</div></div>
+  let h=past?`<div class="sec-h"><h2>Wer war da?</h2><span class="small muted">${evPeople.filter(da).length} von ${evPeople.length}</span></div>`:`<div class="sec-h"><h2>Wer kommt?</h2><span class="small muted">${evPeople.filter(p=>p.status==="ja").length} von ${evPeople.length}</span></div>`;
+  if(isV()&&past)h+=`<div class="card soft small"><div id="prsum" style="margin-bottom:6px">${prSum()}</div><b>Präsenz erfassen:</b> Häkchen = war anwesend – <b>jedes Häkchen wird sofort gespeichert</b>. Die Liste ist nach Präsenz gruppiert (Anwesend / Nicht anwesend); bei jeder Person steht klein, was sie vor dem Termin gemeldet hatte. Solange für einen Termin nichts erfasst ist, zählt in der Statistik die Zusage.${evPeople.some(p=>p.praesent!=null)?"":`<div class="row" style="margin-top:8px"><button class="btn sm primary" data-act="presave" data-id="${e.id}">Alle Zusagen als anwesend speichern</button></div>`}</div>`;
+  const groups=past?[[true,"Anwesend"],[false,"Nicht anwesend"]].map(([v,l])=>[l,evPeople.filter(p=>da(p)===v),v]):grp.map(([st,l])=>[l,evPeople.filter(p=>p.status===st),st]);
+  for(const[l,ps,st]of groups){if(!ps.length)continue;
+    h+=`<div class="card"><div class="row between"><h3 style="margin:0">${l} (${ps.length})</h3></div>${st==="ja"||st===true?`<p class="small muted" style="margin:4px 0 0">${STIMMEN.map(s=>`${s}: ${ps.filter(p=>p.stimme===s).length}`).join(" · ")}</p>`:""}<div class="list">${ps.map(p=>`<div class="li" style="cursor:default"><div class="av">${ini(p)}</div><div class="grow"><div class="nm">${esc(full(p))}</div><div class="sub">${esc(p.stimme||"")}${past?` · ${rm(p)}${p.praesent==null&&isV()?" · Präsenz noch nicht erfasst":""}`:""}${p.grund?` · ${esc(p.grund)}`:""}</div></div>
       ${isV()&&past?`<label class="row small"><input type="checkbox" class="prchk" data-id="${p.id}" data-ev="${e.id}" ${(p.praesent??p.status==="ja")?"checked":""}> anwesend</label>`:isV()&&!past?`<select class="input" style="width:auto;padding:4px" data-chg="setfor" data-id="${p.id}" data-ev="${e.id}"><option value="">–</option><option value="ja" ${p.status==="ja"?"selected":""}>dabei</option><option value="nein" ${p.status==="nein"?"selected":""}>nicht dabei</option><option value="vielleicht" ${p.status==="vielleicht"?"selected":""}>vielleicht</option></select>`:""}</div>`).join("")}</div></div>`}
   el.innerHTML=h}
 function evForm(e){const d=e||{};const st=d.start?isoLocal(d.start):isoLocal(new Date(new Date().setHours(isVet()?18:19,isVet()?0:30,0,0)+864e5));
