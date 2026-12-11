@@ -337,7 +337,7 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAANAAAABpCAYAAABLYa3JAA
 /* ================= MCT Chor-App =================
    Für die aktiven Sänger des Männerchors Thun. Daten in Supabase (gleiche Datenbank wie die Herrenabend-App),
    Zugriff nur über geprüfte Funktionen mit dem persönlichen Code. Dateien im privaten Speicher «chor». */
-const APP_VERSION="3.39"; /* bei jeder Änderung erhöhen */
+const APP_VERSION="3.40"; /* bei jeder Änderung erhöhen */
 const SUPA={url:"https://tvygwnawrkxdhzghxgfv.supabase.co",key:"sb_publishable_yO40Pv19n6Wq0Wh769VZCg_q9BRTBvd"};
 const FILES_FN=SUPA.url+"/functions/v1/chor-files",WEBLING_FN=SUPA.url+"/functions/v1/chor-webling";
 const PUSH_FN=SUPA.url+"/functions/v1/chor-push",VAPID_PUBLIC="BNWkxTW3k3B7aTQY4r7nJ5VxkPL57BxlhuReulrRmmi8KPKTEZeYG52AFhSLN5o5Gs-Lhr5fqoMqBqqpBMyywEo";
@@ -477,12 +477,13 @@ function vTermin(id){
   h+=`<div id="evpeople"><p class="muted small">Teilnehmerliste wird geladen …</p></div>`;
   setTimeout(()=>loadEvPeople(e),0);
   return h}
+const prSum=()=>{const ps=evPeople||[],er=ps.filter(p=>p.praesent!=null);return er.length?`<b>Gespeicherte Präsenz: ${er.filter(p=>p.praesent).length} anwesend · ${er.filter(p=>p.praesent===false).length} abwesend</b>${ps.length-er.length?` <span class="muted">(${ps.length-er.length} noch ohne Eintrag – zählt nach Rückmeldung)</span>`:""}`:`<b>Noch keine Präsenz gespeichert</b> <span class="muted">– die Statistik zählt die Zusagen.</span>`};
 async function loadEvPeople(e){const el=$("#evpeople");if(!el)return;
   try{evPeople=await rpc("chor_event_people",{p_code:S.code,p_event:e.id})}catch(err){el.innerHTML=`<p class="muted small">${esc(err.message)}</p>`;return}
   const past=D(e.start)<new Date(),grp=[["ja","Dabei"],["vielleicht","Vielleicht"],["nein","Nicht dabei"],[null,"Keine Rückmeldung"]];
   const byStimme=st=>STIMMEN.map(s=>`${s}: ${evPeople.filter(p=>p.status===st&&p.stimme===s).length}`).join(" · ");
   let h=`<div class="sec-h"><h2>Wer kommt?</h2><span class="small muted">${evPeople.filter(p=>p.status==="ja").length} von ${evPeople.length}</span></div>`;
-  if(isV()&&past)h+=`<div class="card soft small"><b>Präsenz erfassen:</b> Häkchen = war anwesend – <b>jedes Häkchen wird sofort gespeichert</b>. Solange für einen Termin nichts erfasst ist, zählt in der Statistik die Zusage.${evPeople.some(p=>p.praesent!=null)?"":`<div class="row" style="margin-top:8px"><button class="btn sm primary" data-act="presave" data-id="${e.id}">Alle Zusagen als anwesend speichern</button></div>`}</div>`;
+  if(isV()&&past)h+=`<div class="card soft small"><div id="prsum" style="margin-bottom:6px">${prSum()}</div><b>Präsenz erfassen:</b> Häkchen = war anwesend – <b>jedes Häkchen wird sofort gespeichert</b>. Die Gruppen unten (Dabei, Nicht dabei, Keine Rückmeldung) zeigen die Rückmeldung <i>vor</i> dem Termin und ändern sich dadurch nicht. Solange für einen Termin nichts erfasst ist, zählt in der Statistik die Zusage.${evPeople.some(p=>p.praesent!=null)?"":`<div class="row" style="margin-top:8px"><button class="btn sm primary" data-act="presave" data-id="${e.id}">Alle Zusagen als anwesend speichern</button></div>`}</div>`;
   for(const[st,l]of grp){const ps=evPeople.filter(p=>p.status===st);if(!ps.length)continue;
     h+=`<div class="card"><div class="row between"><h3 style="margin:0">${l} (${ps.length})</h3></div>${st==="ja"?`<p class="small muted" style="margin:4px 0 0">${byStimme("ja")}</p>`:""}<div class="list">${ps.map(p=>`<div class="li" style="cursor:default"><div class="av">${ini(p)}</div><div class="grow"><div class="nm">${esc(full(p))}</div><div class="sub">${esc(p.stimme||"")}${p.grund?` · ${esc(p.grund)}`:""}</div></div>
       ${isV()&&past?`<label class="row small"><input type="checkbox" class="prchk" data-id="${p.id}" data-ev="${e.id}" ${(p.praesent??p.status==="ja")?"checked":""}> anwesend</label>`:isV()&&!past?`<select class="input" style="width:auto;padding:4px" data-chg="setfor" data-id="${p.id}" data-ev="${e.id}"><option value="">–</option><option value="ja" ${p.status==="ja"?"selected":""}>dabei</option><option value="nein" ${p.status==="nein"?"selected":""}>nicht dabei</option><option value="vielleicht" ${p.status==="vielleicht"?"selected":""}>vielleicht</option></select>`:""}</div>`).join("")}</div></div>`}
@@ -1508,7 +1509,7 @@ document.addEventListener("input",e=>{
 document.addEventListener("change",e=>{const el=e.target;
   /* Präsenz: jedes Häkchen wird sofort gespeichert */
   if(el.classList&&el.classList.contains("prchk")){const on=el.checked,lb=el.closest("label");
-    rpc("chor_set_presence",{p_code:S.code,p_event:el.dataset.ev,p_rows:[{id:el.dataset.id,praesent:on}]}).then(()=>{const p=evPeople.find(x=>x.id===el.dataset.id);if(p)p.praesent=on;if(lb){lb.style.color="var(--ok,#1a7f37)";setTimeout(()=>{lb.style.color=""},900)}toast(on?"✓ anwesend gespeichert":"✓ abwesend gespeichert")})
+    rpc("chor_set_presence",{p_code:S.code,p_event:el.dataset.ev,p_rows:[{id:el.dataset.id,praesent:on}]}).then(()=>{const p=evPeople.find(x=>x.id===el.dataset.id);if(p)p.praesent=on;const sm=$("#prsum");if(sm)sm.innerHTML=prSum();if(lb){lb.style.color="var(--ok,#1a7f37)";setTimeout(()=>{lb.style.color=""},900)}toast(on?"✓ anwesend gespeichert":"✓ abwesend gespeichert")})
       .catch(err=>{el.checked=!on;toast("Nicht gespeichert: "+err.message)});return}
   if(el.dataset&&el.dataset.chg==="vplus"){call("chor_board_vplus",{p_id:el.dataset.id,p_on:el.checked},el.checked?"Im Verteiler Vorstand+":"Aus Vorstand+ entfernt").catch(()=>{});return}
   if(el.dataset.chg==="plsel"){if(!PL.sel)PL.sel=new Set();if(el.checked)PL.sel.add(el.dataset.id);else PL.sel.delete(el.dataset.id);plSave();const b=document.querySelector('[data-act="plstart"]');if(b)b.textContent=`▶ ${plCandidates().filter(x=>PL.sel.has(x.id)).length} Aufnahmen abspielen`;return}
