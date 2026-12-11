@@ -337,7 +337,7 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAANAAAABpCAYAAABLYa3JAA
 /* ================= MCT Chor-App =================
    Für die aktiven Sänger des Männerchors Thun. Daten in Supabase (gleiche Datenbank wie die Herrenabend-App),
    Zugriff nur über geprüfte Funktionen mit dem persönlichen Code. Dateien im privaten Speicher «chor». */
-const APP_VERSION="3.41"; /* bei jeder Änderung erhöhen */
+const APP_VERSION="3.42"; /* bei jeder Änderung erhöhen */
 const SUPA={url:"https://tvygwnawrkxdhzghxgfv.supabase.co",key:"sb_publishable_yO40Pv19n6Wq0Wh769VZCg_q9BRTBvd"};
 const FILES_FN=SUPA.url+"/functions/v1/chor-files",WEBLING_FN=SUPA.url+"/functions/v1/chor-webling";
 const PUSH_FN=SUPA.url+"/functions/v1/chor-push",VAPID_PUBLIC="BNWkxTW3k3B7aTQY4r7nJ5VxkPL57BxlhuReulrRmmi8KPKTEZeYG52AFhSLN5o5Gs-Lhr5fqoMqBqqpBMyywEo";
@@ -473,10 +473,22 @@ function vTermin(id){
     ${e.anmeldeschluss?`<p class="small muted" style="margin:8px 0 0">Anmeldeschluss: ${fDateY(e.anmeldeschluss)} ${fTime(e.anmeldeschluss)}</p>`:""}
     <div style="margin-top:12px">${rsvpBtns(e)}</div>${e.my_grund?`<p class="small muted" style="margin:6px 0 0">Dein Hinweis: ${esc(e.my_grund)}</p>`:""}</div>`;
   if(isL()&&!isV())h+=`<div class="row" style="margin-bottom:12px"><button class="btn sm primary" data-act="go" data-r="blatt/${e.id}">📋 Probenblatt</button></div>`;
-  if(isV())h+=`<div class="row" style="margin-bottom:12px"><button class="btn sm primary" data-act="go" data-r="blatt/${e.id}">📋 Probenblatt</button><button class="btn sm" data-act="evedit" data-id="${e.id}">Bearbeiten</button><button class="btn sm" data-act="evaction" data-id="${e.id}" data-a="${e.abgesagt?"reaktivieren":"absagen"}">${e.abgesagt?"Wieder aktivieren":"Absagen"}</button><button class="btn sm ghost" data-act="evaction" data-id="${e.id}" data-a="loeschen">Löschen</button>${e.serie?`<button class="btn sm ghost" data-act="evaction" data-id="${e.id}" data-a="serie_loeschen">Ganze Serie ab heute löschen</button>`:""}</div>`;
+  if(isV())h+=`<div class="row" style="margin-bottom:12px"><button class="btn sm primary" data-act="go" data-r="blatt/${e.id}">📋 Probenblatt</button><button class="btn sm" data-act="evmsg" data-id="${e.id}" title="Push und/oder E-Mail an alle mit Status «dabei»">📣 Nachricht an «dabei»</button><button class="btn sm" data-act="evedit" data-id="${e.id}">Bearbeiten</button><button class="btn sm" data-act="evaction" data-id="${e.id}" data-a="${e.abgesagt?"reaktivieren":"absagen"}">${e.abgesagt?"Wieder aktivieren":"Absagen"}</button><button class="btn sm ghost" data-act="evaction" data-id="${e.id}" data-a="loeschen">Löschen</button>${e.serie?`<button class="btn sm ghost" data-act="evaction" data-id="${e.id}" data-a="serie_loeschen">Ganze Serie ab heute löschen</button>`:""}</div>`;
   h+=`<div id="evpeople"><p class="muted small">Teilnehmerliste wird geladen …</p></div>`;
   setTimeout(()=>loadEvPeople(e),0);
   return h}
+/* Nachricht (Push und/oder E-Mail) nur an die Teilnehmer eines Termins mit Status «dabei» */
+function evMsgForm(e){const ps=evPeople||[],n=st=>ps.filter(p=>p.status===st).length;
+  modal(`<h2>Nachricht an Teilnehmer</h2><p class="small muted" style="margin:-4px 0 10px">${esc(e.titel)} · ${fDate(e.start)}, ${fTime(e.start)} Uhr</p><div style="display:grid;gap:8px">
+    <label class="small muted">Empfänger</label>
+    <label class="row small"><input type="checkbox" class="emst" value="ja" checked> dabei (${n("ja")})</label>
+    <label class="row small"><input type="checkbox" class="emst" value="vielleicht"> vielleicht (${n("vielleicht")})</label>
+    <label class="row small"><input type="checkbox" class="emst" value="none"> keine Rückmeldung (${ps.filter(p=>!p.status).length})</label>
+    <label class="small muted">Titel</label><input id="emt" class="input" maxlength="80" value="${esc(e.titel+" "+D(e.start).toLocaleDateString("de-CH",{day:"numeric",month:"numeric"}))}">
+    <label class="small muted">Text</label><textarea id="emb" class="input" rows="4" maxlength="600" placeholder="z.B. Treffpunkt neu um 18:30 beim Hintereingang."></textarea>
+    <label class="row small"><input type="checkbox" id="empush" checked> als Push-Nachricht aufs Handy</label>
+    <label class="row small"><input type="checkbox" id="emmail" checked> per E-Mail (mit persönlichem Link zur App)</label></div>
+    <div id="emres"></div><div class="row" style="margin-top:12px"><button class="btn primary" data-act="evmsgsend" data-id="${e.id}">Senden</button><button class="btn ghost" data-act="close">Abbrechen</button></div>`)}
 const prSum=()=>{const ps=evPeople||[],er=ps.filter(p=>p.praesent!=null);return er.length?`<b>Gespeicherte Präsenz: ${er.filter(p=>p.praesent).length} anwesend · ${er.filter(p=>p.praesent===false).length} abwesend</b>${ps.length-er.length?` <span class="muted">(${ps.length-er.length} noch ohne Eintrag – zählt nach Rückmeldung)</span>`:""}`:`<b>Noch keine Präsenz gespeichert</b> <span class="muted">– die Statistik zählt die Zusagen.</span>`};
 async function loadEvPeople(e){const el=$("#evpeople");if(!el)return;
   try{evPeople=await rpc("chor_event_people",{p_code:S.code,p_event:e.id})}catch(err){el.innerHTML=`<p class="muted small">${esc(err.message)}</p>`;return}
@@ -1434,6 +1446,16 @@ const A={
   pushon:async()=>{try{await pushOn();toast("Mitteilungen aktiviert");pushStatus()}catch(e){toast(e.message)}},
   pushoff:async()=>{await pushOff();toast("Mitteilungen deaktiviert");pushStatus()},
   pushtest:()=>pushSend({test:true,title:"Männerchor Thun",body:"Test: Mitteilungen funktionieren 🎵"}).then(j=>toast(j.sent?"Test gesendet":"Kein Gerät gefunden")).catch(e=>toast(e.message)),
+  evmsg:async d=>{const e=S.events.find(x=>x.id===d.id);if(!e)return;try{evPeople=await rpc("chor_event_people",{p_code:S.code,p_event:e.id})}catch(err){return toast(err.message)}evMsgForm(e)},
+  evmsgsend:async d=>{const e=S.events.find(x=>x.id===d.id);if(!e)return;const sts=[...document.querySelectorAll(".emst:checked")].map(c=>c.value);
+    const ids=(evPeople||[]).filter(p=>sts.includes(p.status||"none")).map(p=>p.id),t=$("#emt").value.trim(),b=$("#emb").value.trim(),push=$("#empush").checked,mail=$("#emmail").checked;
+    if(!ids.length)return toast("Keine Empfänger gewählt");if(!t||!b)return toast("Bitte Titel und Text eingeben");if(!push&&!mail)return toast("Bitte Push und/oder E-Mail wählen");
+    if(!confirm(`Nachricht an ${ids.length} Teilnehmer senden (${[push&&"Push",mail&&"E-Mail"].filter(Boolean).join(" und ")})?`))return;
+    const out=[],res=$("#emres");if(res)res.innerHTML=`<p class="small">Versand läuft …</p>`;
+    if(push){try{const j=await pushSend({title:t,body:b,persons:ids,url:"./#/termin/"+e.id});out.push(`Push an ${j.sent} Gerät${j.sent===1?"":"e"}`)}catch(err){out.push("Push: "+err.message)}}
+    if(mail){try{const j=await rpc("chor_mail_send",{p_code:S.code,p_persons:ids,p_subject:t,p_text:`Lieber {vorname}\n\n${b}\n\nTermin: ${e.titel}, ${fDate(e.start)}, ${fTime(e.start)} Uhr${e.ort?", "+e.ort:""}\nZur Chor-App: {link}\n\nHerzliche Grüsse\n${S.me.vorname}`,p_test:false});
+      out.push(`E-Mail an ${j.sent}${(j.ohne_mail||[]).length?` · ohne E-Mail: ${j.ohne_mail.join(", ")}`:""}`)}catch(err){out.push("E-Mail: "+err.message)}}
+    if(res)res.innerHTML=`<div class="okmsg">✓ ${esc(out.join(" · "))}</div>`;toast("Nachricht gesendet")},
   pushsend:()=>{const t=$("#pt").value.trim(),b=$("#pb").value.trim(),v=$("#pv").value;if(!t||!b)return toast("Bitte Titel und Text eingeben");if(!confirm(`Push-Nachricht an ${v==="@vorstand"?VLBL():v==="@vplus"?VLBL()+"+":v||"alle"} senden?${v.startsWith("@")?"\n(Wird nicht als Ankündigung für alle gespeichert.)":""}`))return;
     const grp=v.startsWith("@")?verteiler(v.slice(1)):null;
     const keep=!grp&&$("#pinfo")?.checked!==false,viaMail=$("#pmail")?.checked===true;
