@@ -337,7 +337,7 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAANAAAABpCAYAAABLYa3JAA
 /* ================= MCT Chor-App =================
    Für die aktiven Sänger des Männerchors Thun. Daten in Supabase (gleiche Datenbank wie die Herrenabend-App),
    Zugriff nur über geprüfte Funktionen mit dem persönlichen Code. Dateien im privaten Speicher «chor». */
-const APP_VERSION="3.42"; /* bei jeder Änderung erhöhen */
+const APP_VERSION="3.41"; /* bei jeder Änderung erhöhen */
 const SUPA={url:"https://tvygwnawrkxdhzghxgfv.supabase.co",key:"sb_publishable_yO40Pv19n6Wq0Wh769VZCg_q9BRTBvd"};
 const FILES_FN=SUPA.url+"/functions/v1/chor-files",WEBLING_FN=SUPA.url+"/functions/v1/chor-webling";
 const PUSH_FN=SUPA.url+"/functions/v1/chor-push",VAPID_PUBLIC="BNWkxTW3k3B7aTQY4r7nJ5VxkPL57BxlhuReulrRmmi8KPKTEZeYG52AFhSLN5o5Gs-Lhr5fqoMqBqqpBMyywEo";
@@ -345,6 +345,9 @@ const TYP={probe:{l:"Probe",ic:"🎵"},auftritt:{l:"Auftritt",ic:"🎤"},anlass:
 const ART={noten:{l:"Noten",ic:"📄"},audio:{l:"Audio",ic:"🎧"},video:{l:"Video",ic:"🎬"},bild:{l:"Bilder",s:"Bild",ic:"🖼️"},text:{l:"Text",ic:"📝"},sonstiges:{l:"Sonstiges",ic:"📎"}};
 const isMedia=x=>x&&(x.art==="bild"||x.art==="video");
 const STIMMEN=["1. Tenor","2. Tenor","1. Bass","2. Bass"];
+/* Stimmenweises Aufgebot (Registerprobe): zielgruppe "stimmen:1. Bass|2. Bass" */
+const zgStimmen=zg=>typeof zg==="string"&&zg.startsWith("stimmen:")?zg.slice(8).split("|").filter(Boolean):[];
+const aufgebotIds=zg=>{const s=zgStimmen(zg);return (S.members||[]).filter(m=>m.aktiv&&(!s.length||s.includes(m.stimme)||m.stimme==="Chorleitung")).map(m=>m.id)};
 const FUNKTIONEN=["Präsident","Vizepräsident","Kassier","Sekretär","Aktuar","Dirigentin","Vizedirigent","Materialverwalter","Beisitzer","Herrenabend-OK","2. Sekretär","Mitglieder","Marketing und Events","Obmann Veteranen"];
 const S={code:null,chor:"mc",chors:null,me:null,members:[],events:[],posts:[],files:[],board:[],congratsMe:[],congratsGiven:[],urls:{},unread:0,tFilter:"alle",tPast:false,mFilter:"alle",mQ:"",statJahr:new Date().getFullYear(),statTyp:"",busy:null};
 
@@ -424,7 +427,7 @@ function rsvpBtns(e){if(e.abgesagt)return`<span class="chip w">abgesagt</span>`;
 function evCard(e){const t=TYP[e.typ]||TYP.anlass;
   return`<div class="card ev ${e.abgesagt?"cancel":""}" style="margin-bottom:10px"><button class="evhead" data-act="go" data-r="termin/${e.id}">
     <div class="evdate"><b>${D(e.start).getDate()}</b><span>${D(e.start).toLocaleDateString("de-CH",{month:"short"})}</span></div>
-    <div class="grow"><div class="small muted">${t.ic} ${t.l} · ${D(e.start).toLocaleDateString("de-CH",{weekday:"long"})} ${fTime(e.start)}${e.ende?"–"+fTime(e.ende):""}</div><div class="ttl">${esc(e.titel)}${e.zielgruppe==="chargen"?` <span class="chip" title="Nur für Vorstand und Chargierte sichtbar">🔒 Chargierte</span>`:""}</div>${e.ort?`<div class="small muted">📍 ${esc(e.ort)}</div>`:""}${e.abgesagt?"":`<div class="small muted">🕒 Eintreffen ${fTime(arrive(e))}</div>`}
+    <div class="grow"><div class="small muted">${t.ic} ${t.l} · ${D(e.start).toLocaleDateString("de-CH",{weekday:"long"})} ${fTime(e.start)}${e.ende?"–"+fTime(e.ende):""}</div><div class="ttl">${esc(e.titel)}${e.zielgruppe==="chargen"?` <span class="chip" title="Nur für Vorstand und Chargierte sichtbar">🔒 Chargierte</span>`:""}${zgStimmen(e.zielgruppe).length?` <span class="chip b" title="Registerprobe – nur diese Stimmen sind aufgeboten">🎯 ${esc(zgStimmen(e.zielgruppe).join(", "))}</span>`:""}</div>${e.ort?`<div class="small muted">📍 ${esc(e.ort)}</div>`:""}${e.abgesagt?"":`<div class="small muted">🕒 Eintreffen ${fTime(arrive(e))}</div>`}
     <div class="small" style="margin-top:4px"><span style="color:var(--ok)">✓ ${e.ja}</span> · <span style="color:var(--danger)">✗ ${e.nein}</span> · <span class="muted">? ${e.vielleicht}</span>${e.anmeldeschluss?` · <span class="muted">Anmeldeschluss ${fDateY(e.anmeldeschluss)}</span>`:""}</div></div></button>
     <div style="margin-top:10px">${rsvpBtns(e)}</div></div>`}
 
@@ -468,39 +471,25 @@ function vTermin(id){
   let h=`<button class="btn ghost sm" data-act="go" data-r="termine" style="margin-bottom:10px">← Termine</button>
     <p class="eyebrow">${t.ic} ${t.l}${e.zaehlt?"":" · zählt nicht für die Statistik"}${e.zielgruppe==="chargen"?" · 🔒 nur Vorstand &amp; Chargierte":""}</p><h1>${esc(e.titel)}</h1>
     <div class="card">${e.abgesagt?`<div class="note">Dieser Termin ist abgesagt.</div>`:""}<p style="margin:0"><b>${fDate(e.start)}</b>, ${fTime(e.start)}${e.ende?"–"+fTime(e.ende):""} Uhr</p>${e.abgesagt?"":`<p style="margin:6px 0 0">🕒 Eintreffen: <b>${fTime(arrive(e))} Uhr</b>${e.eintreffen?"":` <span class="small muted">(${e.typ==="auftritt"?"1½ h":"5 Min."} vor Beginn)</span>`}</p>`}
+    ${zgStimmen(e.zielgruppe).length?`<p style="margin:6px 0 0">🎯 Aufgebot: <b>nur ${esc(zgStimmen(e.zielgruppe).join(", "))}</b> <span class="small muted">(Registerprobe)</span></p>`:""}
     ${e.ort?`<p style="margin:6px 0 0">📍 <a href="https://maps.google.com/?q=${encodeURIComponent(e.ort)}" target="_blank" rel="noopener">${esc(e.ort)}</a></p>`:""}
     ${e.info?`<p class="small" style="margin:8px 0 0;white-space:pre-wrap">${esc(e.info)}</p>`:""}
     ${e.anmeldeschluss?`<p class="small muted" style="margin:8px 0 0">Anmeldeschluss: ${fDateY(e.anmeldeschluss)} ${fTime(e.anmeldeschluss)}</p>`:""}
     <div style="margin-top:12px">${rsvpBtns(e)}</div>${e.my_grund?`<p class="small muted" style="margin:6px 0 0">Dein Hinweis: ${esc(e.my_grund)}</p>`:""}</div>`;
   if(isL()&&!isV())h+=`<div class="row" style="margin-bottom:12px"><button class="btn sm primary" data-act="go" data-r="blatt/${e.id}">📋 Probenblatt</button></div>`;
-  if(isV())h+=`<div class="row" style="margin-bottom:12px"><button class="btn sm primary" data-act="go" data-r="blatt/${e.id}">📋 Probenblatt</button><button class="btn sm" data-act="evmsg" data-id="${e.id}" title="Push und/oder E-Mail an alle mit Status «dabei»">📣 Nachricht an «dabei»</button><button class="btn sm" data-act="evedit" data-id="${e.id}">Bearbeiten</button><button class="btn sm" data-act="evaction" data-id="${e.id}" data-a="${e.abgesagt?"reaktivieren":"absagen"}">${e.abgesagt?"Wieder aktivieren":"Absagen"}</button><button class="btn sm ghost" data-act="evaction" data-id="${e.id}" data-a="loeschen">Löschen</button>${e.serie?`<button class="btn sm ghost" data-act="evaction" data-id="${e.id}" data-a="serie_loeschen">Ganze Serie ab heute löschen</button>`:""}</div>`;
+  if(isV())h+=`<div class="row" style="margin-bottom:12px"><button class="btn sm primary" data-act="go" data-r="blatt/${e.id}">📋 Probenblatt</button><button class="btn sm" data-act="evedit" data-id="${e.id}">Bearbeiten</button><button class="btn sm" data-act="evmsg" data-id="${e.id}">📣 Push / E-Mail an Aufgebotene</button><button class="btn sm" data-act="evaction" data-id="${e.id}" data-a="${e.abgesagt?"reaktivieren":"absagen"}">${e.abgesagt?"Wieder aktivieren":"Absagen"}</button><button class="btn sm ghost" data-act="evaction" data-id="${e.id}" data-a="loeschen">Löschen</button>${e.serie?`<button class="btn sm ghost" data-act="evaction" data-id="${e.id}" data-a="serie_loeschen">Ganze Serie ab heute löschen</button>`:""}</div>`;
   h+=`<div id="evpeople"><p class="muted small">Teilnehmerliste wird geladen …</p></div>`;
   setTimeout(()=>loadEvPeople(e),0);
   return h}
-/* Nachricht (Push und/oder E-Mail) nur an die Teilnehmer eines Termins mit Status «dabei» */
-function evMsgForm(e){const ps=evPeople||[],n=st=>ps.filter(p=>p.status===st).length;
-  modal(`<h2>Nachricht an Teilnehmer</h2><p class="small muted" style="margin:-4px 0 10px">${esc(e.titel)} · ${fDate(e.start)}, ${fTime(e.start)} Uhr</p><div style="display:grid;gap:8px">
-    <label class="small muted">Empfänger</label>
-    <label class="row small"><input type="checkbox" class="emst" value="ja" checked> dabei (${n("ja")})</label>
-    <label class="row small"><input type="checkbox" class="emst" value="vielleicht"> vielleicht (${n("vielleicht")})</label>
-    <label class="row small"><input type="checkbox" class="emst" value="none"> keine Rückmeldung (${ps.filter(p=>!p.status).length})</label>
-    <label class="small muted">Titel</label><input id="emt" class="input" maxlength="80" value="${esc(e.titel+" "+D(e.start).toLocaleDateString("de-CH",{day:"numeric",month:"numeric"}))}">
-    <label class="small muted">Text</label><textarea id="emb" class="input" rows="4" maxlength="600" placeholder="z.B. Treffpunkt neu um 18:30 beim Hintereingang."></textarea>
-    <label class="row small"><input type="checkbox" id="empush" checked> als Push-Nachricht aufs Handy</label>
-    <label class="row small"><input type="checkbox" id="emmail" checked> per E-Mail (mit persönlichem Link zur App)</label></div>
-    <div id="emres"></div><div class="row" style="margin-top:12px"><button class="btn primary" data-act="evmsgsend" data-id="${e.id}">Senden</button><button class="btn ghost" data-act="close">Abbrechen</button></div>`)}
 const prSum=()=>{const ps=evPeople||[],er=ps.filter(p=>p.praesent!=null);return er.length?`<b>Gespeicherte Präsenz: ${er.filter(p=>p.praesent).length} anwesend · ${er.filter(p=>p.praesent===false).length} abwesend</b>${ps.length-er.length?` <span class="muted">(${ps.length-er.length} noch ohne Eintrag – zählt nach Rückmeldung)</span>`:""}`:`<b>Noch keine Präsenz gespeichert</b> <span class="muted">– die Statistik zählt die Zusagen.</span>`};
 async function loadEvPeople(e){const el=$("#evpeople");if(!el)return;
   try{evPeople=await rpc("chor_event_people",{p_code:S.code,p_event:e.id})}catch(err){el.innerHTML=`<p class="muted small">${esc(err.message)}</p>`;return}
   const past=D(e.start)<new Date(),grp=[["ja","Dabei"],["vielleicht","Vielleicht"],["nein","Nicht dabei"],[null,"Keine Rückmeldung"]];
-  /* Vergangene Termine: nach tatsächlicher Präsenz gruppieren (erfasst – sonst gilt die Zusage); die Rückmeldung steht klein dabei */
-  const da=p=>p.praesent??(p.status==="ja"),RM={ja:"hatte zugesagt",nein:"hatte abgesagt",vielleicht:"hatte «vielleicht» gemeldet"},rm=p=>RM[p.status]||"ohne Rückmeldung";
   const byStimme=st=>STIMMEN.map(s=>`${s}: ${evPeople.filter(p=>p.status===st&&p.stimme===s).length}`).join(" · ");
-  let h=past?`<div class="sec-h"><h2>Wer war da?</h2><span class="small muted">${evPeople.filter(da).length} von ${evPeople.length}</span></div>`:`<div class="sec-h"><h2>Wer kommt?</h2><span class="small muted">${evPeople.filter(p=>p.status==="ja").length} von ${evPeople.length}</span></div>`;
-  if(isV()&&past)h+=`<div class="card soft small"><div id="prsum" style="margin-bottom:6px">${prSum()}</div><b>Präsenz erfassen:</b> Häkchen = war anwesend – <b>jedes Häkchen wird sofort gespeichert</b>. Die Liste ist nach Präsenz gruppiert (Anwesend / Nicht anwesend); bei jeder Person steht klein, was sie vor dem Termin gemeldet hatte. Solange für einen Termin nichts erfasst ist, zählt in der Statistik die Zusage.${evPeople.some(p=>p.praesent!=null)?"":`<div class="row" style="margin-top:8px"><button class="btn sm primary" data-act="presave" data-id="${e.id}">Alle Zusagen als anwesend speichern</button></div>`}</div>`;
-  const groups=past?[[true,"Anwesend"],[false,"Nicht anwesend"]].map(([v,l])=>[l,evPeople.filter(p=>da(p)===v),v]):grp.map(([st,l])=>[l,evPeople.filter(p=>p.status===st),st]);
-  for(const[l,ps,st]of groups){if(!ps.length)continue;
-    h+=`<div class="card"><div class="row between"><h3 style="margin:0">${l} (${ps.length})</h3></div>${st==="ja"||st===true?`<p class="small muted" style="margin:4px 0 0">${STIMMEN.map(s=>`${s}: ${ps.filter(p=>p.stimme===s).length}`).join(" · ")}</p>`:""}<div class="list">${ps.map(p=>`<div class="li" style="cursor:default"><div class="av">${ini(p)}</div><div class="grow"><div class="nm">${esc(full(p))}</div><div class="sub">${esc(p.stimme||"")}${past?` · ${rm(p)}${p.praesent==null&&isV()?" · Präsenz noch nicht erfasst":""}`:""}${p.grund?` · ${esc(p.grund)}`:""}</div></div>
+  let h=`<div class="sec-h"><h2>Wer kommt?</h2><span class="small muted">${evPeople.filter(p=>p.status==="ja").length} von ${evPeople.length}</span></div>`;
+  if(isV()&&past)h+=`<div class="card soft small"><div id="prsum" style="margin-bottom:6px">${prSum()}</div><b>Präsenz erfassen:</b> Häkchen = war anwesend – <b>jedes Häkchen wird sofort gespeichert</b>. Die Gruppen unten (Dabei, Nicht dabei, Keine Rückmeldung) zeigen die Rückmeldung <i>vor</i> dem Termin und ändern sich dadurch nicht. Solange für einen Termin nichts erfasst ist, zählt in der Statistik die Zusage.${evPeople.some(p=>p.praesent!=null)?"":`<div class="row" style="margin-top:8px"><button class="btn sm primary" data-act="presave" data-id="${e.id}">Alle Zusagen als anwesend speichern</button></div>`}</div>`;
+  for(const[st,l]of grp){const ps=evPeople.filter(p=>p.status===st);if(!ps.length)continue;
+    h+=`<div class="card"><div class="row between"><h3 style="margin:0">${l} (${ps.length})</h3></div>${st==="ja"?`<p class="small muted" style="margin:4px 0 0">${byStimme("ja")}</p>`:""}<div class="list">${ps.map(p=>`<div class="li" style="cursor:default"><div class="av">${ini(p)}</div><div class="grow"><div class="nm">${esc(full(p))}</div><div class="sub">${esc(p.stimme||"")}${p.grund?` · ${esc(p.grund)}`:""}</div></div>
       ${isV()&&past?`<label class="row small"><input type="checkbox" class="prchk" data-id="${p.id}" data-ev="${e.id}" ${(p.praesent??p.status==="ja")?"checked":""}> anwesend</label>`:isV()&&!past?`<select class="input" style="width:auto;padding:4px" data-chg="setfor" data-id="${p.id}" data-ev="${e.id}"><option value="">–</option><option value="ja" ${p.status==="ja"?"selected":""}>dabei</option><option value="nein" ${p.status==="nein"?"selected":""}>nicht dabei</option><option value="vielleicht" ${p.status==="vielleicht"?"selected":""}>vielleicht</option></select>`:""}</div>`).join("")}</div></div>`}
   el.innerHTML=h}
 function evForm(e){const d=e||{};const st=d.start?isoLocal(d.start):isoLocal(new Date(new Date().setHours(isVet()?18:19,isVet()?0:30,0,0)+864e5));
@@ -514,7 +503,8 @@ function evForm(e){const d=e||{};const st=d.start?isoLocal(d.start):isoLocal(new
     <textarea id="fi" class="input" placeholder="Infos (Treffpunkt, Kleidung, Noten …)">${esc(d.info||"")}</textarea>
     <label class="small muted">Anmeldeschluss (optional)</label><input id="fa" class="input" type="datetime-local" value="${d.anmeldeschluss?isoLocal(d.anmeldeschluss):""}">
     <label class="row small"><input type="checkbox" id="fz" ${d.zaehlt===false?"":"checked"}> zählt für die Präsenz-Statistik</label>
-    ${isVet()?"":`<label class="small muted">Für wen?</label><select id="fzg" class="input"><option value="alle" ${d.zielgruppe!=="chargen"?"selected":""}>alle aktiven Sänger</option><option value="chargen" ${d.zielgruppe==="chargen"?"selected":""}>🔒 nur Vorstand &amp; Chargierte (z.B. Chargiertenessen)</option></select>`}
+    ${(()=>{const zg=d.zielgruppe||"alle",sel=zgStimmen(zg);return`<label class="small muted">Für wen? (Aufgebot)</label><select id="fzg" class="input" data-chg="fzg"><option value="alle" ${zg==="alle"?"selected":""}>alle aktiven Sänger</option><option value="stimmen" ${sel.length?"selected":""}>🎯 nur bestimmte Stimmen (Registerprobe)</option>${isVet()?"":`<option value="chargen" ${zg==="chargen"?"selected":""}>🔒 nur Vorstand &amp; Chargierte (z.B. Chargiertenessen)</option>`}</select>
+    <div id="fzst" style="display:${sel.length?"flex":"none"};gap:12px;flex-wrap:wrap;padding:2px 0">${STIMMEN.map(s=>`<label class="row small"><input type="checkbox" class="fzs" value="${s}" ${sel.includes(s)?"checked":""}> ${s}</label>`).join("")}<span class="small muted" style="width:100%">Aufgeboten sind nur die Sänger dieser Stimmen (und die Chorleitung). Nur sie sehen den Termin und werden in der Präsenz gewertet.</span></div>`})()}
     ${e?"":pushBox()}${e?"":`<label class="small muted">Wöchentlich wiederholen (z.B. Proben): Anzahl weitere Wochen</label><input id="fw" class="input" type="number" min="0" max="60" value="0">`}
     </div><div class="row" style="margin-top:12px"><button class="btn primary" data-act="evsave" data-id="${e?e.id:""}">Speichern</button><button class="btn ghost" data-act="close">Abbrechen</button></div>`)}
 
@@ -1353,6 +1343,20 @@ function cgText(m,age,late){const A=age?age+". ":"",rund=age&&age%10===0,halb=ag
   return`${fem?"Liebe":"Lieber"} ${m.vorname}\n\n${cgPick(anf)}${(()=>{const e=cgPick(extra);return e?" "+e:""})()} ${cgPick(wunsch)} ${cgPick(chor)}\n\n${cgPick(gruss)}\n${S.me.vorname}`}
 const PBTN=`<button class="btn sm noprint" data-act="print" title="Als PDF speichern oder drucken">🖨 PDF / Drucken</button>`;
 const A={
+  evmsg:d=>{const e=S.events.find(x=>x.id===d.id);if(!e)return;const sel=zgStimmen(e.zielgruppe);
+    modal(`<h2>📣 Nachricht an die Aufgebotenen</h2><p class="small muted">${esc(e.titel)} · ${fDate(e.start)}, ${fTime(e.start)} Uhr${sel.length?` · Aufgebot: ${esc(sel.join(", "))}`:" · alle aktiven Sänger"}</p>
+      <div style="display:grid;gap:6px"><input id="emt" class="input" maxlength="80" value="${esc((sel.length?"🎯 ":"📅 ")+e.titel+" "+fDate(e.start))}"><textarea id="emb" class="input" rows="4" maxlength="240" placeholder="Text, z.B. Bitte Noten mitnehmen.">${esc(`${fDate(e.start)}, ${fTime(e.start)} Uhr${e.ort?" · "+e.ort:""}`)}</textarea>
+      <label class="row small"><input type="checkbox" id="emp" checked> als Push-Nachricht</label><label class="row small"><input type="checkbox" id="emm" checked> per E-Mail</label><label class="row small"><input type="checkbox" id="emn" checked> Abgemeldete auslassen</label><div id="emr"></div></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" data-act="evmsggo" data-id="${e.id}">Senden</button><button class="btn ghost" data-act="close">Abbrechen</button></div>`)},
+  evmsggo:async d=>{const e=S.events.find(x=>x.id===d.id);if(!e)return;const t=$("#emt").value.trim(),b=$("#emb").value.trim(),push=$("#emp").checked,mail=$("#emm").checked,ohneNein=$("#emn").checked;
+    if(!t)return toast("Bitte einen Titel eingeben");if(!push&&!mail)return toast("Push und/oder E-Mail wählen");
+    let ppl=evPeople&&evPeople.length?evPeople:null;if(!ppl){try{ppl=await rpc("chor_event_people",{p_code:S.code,p_event:e.id})}catch(err){return toast(err.message)}}
+    const ids=ppl.filter(p=>!ohneNein||p.status!=="nein").map(p=>p.id);if(!ids.length)return toast("Niemand aufgeboten");
+    if(!confirm(`Nachricht an ${ids.length} aufgebotene Sänger senden (${[push?"Push":"",mail?"E-Mail":""].filter(Boolean).join(" + ")})?`))return;
+    const out=[];
+    if(push)try{const j=await pushSend({title:t,body:b,persons:ids,url:"./#/termin/"+e.id});out.push(`Push an ${j.sent} Gerät${j.sent===1?"":"e"}`)}catch(err){out.push("Push: "+err.message)}
+    if(mail)try{const j=await rpc("chor_mail_send",{p_code:S.code,p_persons:ids,p_subject:t,p_text:`Lieber {vorname}\n\n${b}\n\nTermin in der Chor-App: {link}\n\nHerzliche Grüsse\n${S.me.vorname}`,p_test:false});out.push(`E-Mail an ${j.sent}${(j.ohne_mail||[]).length?` (${j.ohne_mail.length} ohne E-Mail)`:""}`)}catch(err){out.push("E-Mail: "+err.message)}
+    closeModal();toast(out.join(" · "))},
   pushwa:()=>{const t=$("#pt").value.trim(),b=$("#pb").value.trim();if(!t&&!b)return toast("Bitte zuerst Titel und Text eingeben");waShare(`*${t}*${b?"\n"+b:""}\n\n${chorName()} · Chor-App: https://chor.maennerchorthun.ch/`)},
   mlwa:()=>{const s2=($("#mls").value||"").trim(),t=($("#mlt").value||"").replace(/^Lieber \{vorname\}\s*/,"").replace(/\{vorname\}|\{name\}/g,"").replace(/\{link\}/g,"https://chor.maennerchorthun.ch/").trim();
     if(!s2&&!t)return toast("Bitte zuerst Betreff und Text eingeben");waShare(`${s2?"*"+s2+"*\n\n":""}Liebe Sänger\n\n${t}`)},
@@ -1436,7 +1440,10 @@ const A={
   rsvpno:d=>{const g=$("#grund").value;closeModal();call("chor_set_attendance",{p_event:d.id,p_status:"nein",p_grund:g},"Abgemeldet").catch(()=>{})},
   evnew:()=>evForm(null),evedit:d=>evForm(S.events.find(e=>e.id===d.id)),
   evsave:d=>{const v=id=>$(id).value,dt=x=>x?new Date(x).toISOString():null;if(!v("#fti").trim())return toast("Bitte einen Titel angeben");if(!v("#fs"))return toast("Bitte den Beginn angeben");
-    const zg=$("#fzg")?.value||null,dp=!d.id&&$("#dopush")?.checked,ttl=v("#fti"),st=v("#fs"),wk=d.id?0:+($("#fw")?.value||0);closeModal();call("chor_save_event",{p_id:d.id||null,p_typ:v("#ft"),p_titel:v("#fti"),p_start:dt(v("#fs")),p_ende:dt(v("#fe")),p_ort:v("#fo"),p_info:v("#fi"),p_anmeldeschluss:dt(v("#fa")),p_zaehlt:$("#fz").checked,p_wochen:wk,p_eintreffen:v("#fin")?dt(v("#fs").slice(0,11)+v("#fin")):null,p_zielgruppe:zg},"Termin gespeichert").then(()=>{if(dp&&zg!=="chargen")autoPush(wk?"📅 Neue Termine":"📅 Neuer Termin",`${ttl} – ${fDate(st)}, ${fTime(st)} Uhr${wk?` (und ${wk} weitere Wochen)`:""}`,"./#/termine")}).catch(()=>{})},
+    let zg=$("#fzg")?.value||null;if(zg==="stimmen"){const ss=[...document.querySelectorAll(".fzs:checked")].map(c=>c.value);if(!ss.length)return toast("Bitte mindestens eine Stimme wählen");zg="stimmen:"+ss.join("|")}
+    const dp=!d.id&&$("#dopush")?.checked,ttl=v("#fti"),st=v("#fs"),wk=d.id?0:+($("#fw")?.value||0);closeModal();call("chor_save_event",{p_id:d.id||null,p_typ:v("#ft"),p_titel:v("#fti"),p_start:dt(v("#fs")),p_ende:dt(v("#fe")),p_ort:v("#fo"),p_info:v("#fi"),p_anmeldeschluss:dt(v("#fa")),p_zaehlt:$("#fz").checked,p_wochen:wk,p_eintreffen:v("#fin")?dt(v("#fs").slice(0,11)+v("#fin")):null,p_zielgruppe:zg},"Termin gespeichert").then(()=>{if(!dp||zg==="chargen")return;const sel=zgStimmen(zg),tx=`${ttl}${sel.length?` (${sel.join(", ")})`:""} – ${fDate(st)}, ${fTime(st)} Uhr${wk?` (und ${wk} weitere Wochen)`:""}`;
+      if(sel.length)pushSend({title:wk?"📅 Neue Registerproben":"📅 Neue Registerprobe",body:tx,persons:aufgebotIds(zg),url:"./#/termine"}).then(j=>{if(j.sent)toast(`Push an ${j.sent} Gerät${j.sent===1?"":"e"} gesendet`)}).catch(()=>{});
+      else autoPush(wk?"📅 Neue Termine":"📅 Neuer Termin",tx,"./#/termine")}).catch(()=>{})},
   evaction:d=>{const t={absagen:"Termin absagen?",reaktivieren:"Termin wieder aktivieren?",loeschen:"Termin endgültig löschen (inkl. Rückmeldungen)?",serie_loeschen:"Alle künftigen Termine dieser Serie löschen?"}[d.a];if(!confirm(t))return;
     const ev=S.events.find(e=>e.id===d.id);call("chor_event_action",{p_id:d.id,p_action:d.a},"Erledigt").then(()=>{if(d.a==="absagen"&&ev&&D(ev.start)>new Date()&&confirm("Absage als Push-Nachricht an alle senden?"))autoPush("❌ Abgesagt: "+ev.titel,`${fDate(ev.start)}, ${fTime(ev.start)} Uhr fällt aus.`,"./#/termin/"+ev.id);if(/loeschen/.test(d.a))go("termine")}).catch(()=>{})},
   preall:()=>{document.querySelectorAll(".prchk").forEach(c=>{const p=evPeople.find(x=>x.id===c.dataset.id);c.checked=p&&p.status==="ja"})},
@@ -1446,16 +1453,6 @@ const A={
   pushon:async()=>{try{await pushOn();toast("Mitteilungen aktiviert");pushStatus()}catch(e){toast(e.message)}},
   pushoff:async()=>{await pushOff();toast("Mitteilungen deaktiviert");pushStatus()},
   pushtest:()=>pushSend({test:true,title:"Männerchor Thun",body:"Test: Mitteilungen funktionieren 🎵"}).then(j=>toast(j.sent?"Test gesendet":"Kein Gerät gefunden")).catch(e=>toast(e.message)),
-  evmsg:async d=>{const e=S.events.find(x=>x.id===d.id);if(!e)return;try{evPeople=await rpc("chor_event_people",{p_code:S.code,p_event:e.id})}catch(err){return toast(err.message)}evMsgForm(e)},
-  evmsgsend:async d=>{const e=S.events.find(x=>x.id===d.id);if(!e)return;const sts=[...document.querySelectorAll(".emst:checked")].map(c=>c.value);
-    const ids=(evPeople||[]).filter(p=>sts.includes(p.status||"none")).map(p=>p.id),t=$("#emt").value.trim(),b=$("#emb").value.trim(),push=$("#empush").checked,mail=$("#emmail").checked;
-    if(!ids.length)return toast("Keine Empfänger gewählt");if(!t||!b)return toast("Bitte Titel und Text eingeben");if(!push&&!mail)return toast("Bitte Push und/oder E-Mail wählen");
-    if(!confirm(`Nachricht an ${ids.length} Teilnehmer senden (${[push&&"Push",mail&&"E-Mail"].filter(Boolean).join(" und ")})?`))return;
-    const out=[],res=$("#emres");if(res)res.innerHTML=`<p class="small">Versand läuft …</p>`;
-    if(push){try{const j=await pushSend({title:t,body:b,persons:ids,url:"./#/termin/"+e.id});out.push(`Push an ${j.sent} Gerät${j.sent===1?"":"e"}`)}catch(err){out.push("Push: "+err.message)}}
-    if(mail){try{const j=await rpc("chor_mail_send",{p_code:S.code,p_persons:ids,p_subject:t,p_text:`Lieber {vorname}\n\n${b}\n\nTermin: ${e.titel}, ${fDate(e.start)}, ${fTime(e.start)} Uhr${e.ort?", "+e.ort:""}\nZur Chor-App: {link}\n\nHerzliche Grüsse\n${S.me.vorname}`,p_test:false});
-      out.push(`E-Mail an ${j.sent}${(j.ohne_mail||[]).length?` · ohne E-Mail: ${j.ohne_mail.join(", ")}`:""}`)}catch(err){out.push("E-Mail: "+err.message)}}
-    if(res)res.innerHTML=`<div class="okmsg">✓ ${esc(out.join(" · "))}</div>`;toast("Nachricht gesendet")},
   pushsend:()=>{const t=$("#pt").value.trim(),b=$("#pb").value.trim(),v=$("#pv").value;if(!t||!b)return toast("Bitte Titel und Text eingeben");if(!confirm(`Push-Nachricht an ${v==="@vorstand"?VLBL():v==="@vplus"?VLBL()+"+":v||"alle"} senden?${v.startsWith("@")?"\n(Wird nicht als Ankündigung für alle gespeichert.)":""}`))return;
     const grp=v.startsWith("@")?verteiler(v.slice(1)):null;
     const keep=!grp&&$("#pinfo")?.checked!==false,viaMail=$("#pmail")?.checked===true;
@@ -1533,6 +1530,7 @@ document.addEventListener("input",e=>{
     catch(err){box.innerHTML=`<p class="muted small">${esc(err.message)}</p>`}},300)}});
 document.addEventListener("change",e=>{const el=e.target;
   /* Präsenz: jedes Häkchen wird sofort gespeichert */
+  if(el.dataset&&el.dataset.chg==="fzg"){const b=$("#fzst");if(b)b.style.display=el.value==="stimmen"?"flex":"none";return}
   if(el.classList&&el.classList.contains("prchk")){const on=el.checked,lb=el.closest("label");
     rpc("chor_set_presence",{p_code:S.code,p_event:el.dataset.ev,p_rows:[{id:el.dataset.id,praesent:on}]}).then(()=>{const p=evPeople.find(x=>x.id===el.dataset.id);if(p)p.praesent=on;const sm=$("#prsum");if(sm)sm.innerHTML=prSum();if(lb){lb.style.color="var(--ok,#1a7f37)";setTimeout(()=>{lb.style.color=""},900)}toast(on?"✓ anwesend gespeichert":"✓ abwesend gespeichert")})
       .catch(err=>{el.checked=!on;toast("Nicht gespeichert: "+err.message)});return}
