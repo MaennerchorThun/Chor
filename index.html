@@ -337,7 +337,7 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAANAAAABpCAYAAABLYa3JAA
 /* ================= MCT Chor-App =================
    Für die aktiven Sänger des Männerchors Thun. Daten in Supabase (gleiche Datenbank wie die Herrenabend-App),
    Zugriff nur über geprüfte Funktionen mit dem persönlichen Code. Dateien im privaten Speicher «chor». */
-const APP_VERSION="3.45"; /* bei jeder Änderung erhöhen */
+const APP_VERSION="3.46"; /* bei jeder Änderung erhöhen */
 const SUPA={url:"https://tvygwnawrkxdhzghxgfv.supabase.co",key:"sb_publishable_yO40Pv19n6Wq0Wh769VZCg_q9BRTBvd"};
 const FILES_FN=SUPA.url+"/functions/v1/chor-files",WEBLING_FN=SUPA.url+"/functions/v1/chor-webling";
 const PUSH_FN=SUPA.url+"/functions/v1/chor-push",VAPID_PUBLIC="BNWkxTW3k3B7aTQY4r7nJ5VxkPL57BxlhuReulrRmmi8KPKTEZeYG52AFhSLN5o5Gs-Lhr5fqoMqBqqpBMyywEo";
@@ -479,18 +479,21 @@ function jahresplanHTML(y){const my=S.me.stimme||"",mineEv=e=>{const z=zgStimmen
   @media print{.bar0{display:none}}@media screen{body{background:#ddd}.pg{background:#fff;width:210mm;min-height:297mm;margin:12px auto;padding:10mm 11mm;box-shadow:0 2px 8px rgba(0,0,0,.2)}}
   .hd{display:flex;justify-content:space-between;align-items:center;border-bottom:1.2pt solid #DE1034;padding-bottom:2.5mm;margin-bottom:4mm}.hd img{height:15mm}
   h1{color:#DE1034;font-size:24pt;margin:0}.sub{color:#595959;font-size:9.5pt;margin:1mm 0 0}
-  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm 4mm}.mo{border:.4pt solid #d9d2cb;border-radius:2mm;padding:2.5mm 2.5mm;break-inside:avoid;min-height:52mm}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm 4mm}.mo{border:.4pt solid #d9d2cb;border-radius:2mm;padding:2.2mm 2.4mm;break-inside:avoid}
   .mo h2{font-size:13pt;margin:0 0 1.5mm;color:#DE1034;text-transform:capitalize}table{width:100%;border-collapse:collapse}td{padding:1mm .5mm;vertical-align:top;border-bottom:.25pt solid #eee}
   td.d{white-space:nowrap;width:18mm;font-weight:bold}td.t{white-space:nowrap;width:11mm;color:#595959}.o{color:#595959}
   tr.au td{color:#DE1034;font-weight:bold}tr.an td{background:#fdf3cf}tr.sp td{font-weight:bold}.leer{color:#a39a92;font-style:italic}
   .lg{display:flex;gap:6mm;flex-wrap:wrap;margin-top:5mm;font-size:9pt;color:#595959}.lg span{display:inline-flex;gap:1.5mm;align-items:center}.lg i{display:inline-block;width:3mm;height:3mm;border:.3pt solid #ccc}
-  .ft{margin-top:3mm;border-top:.6pt solid #DE1034;padding-top:1.5mm;font-size:7.5pt;color:#595959;display:flex;justify-content:space-between}`;
+  .ft{margin-top:3mm;border-top:.6pt solid #DE1034;padding-top:1.5mm;font-size:7.5pt;color:#595959;display:flex;justify-content:space-between}
+  .o{font-size:8.5pt}@media print{html,body{height:auto}.pg{break-after:avoid;page-break-after:avoid;overflow:hidden}}`;
   return`<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jahresplan ${y} – ${esc(chorName())}</title><style>${css}</style></head><body>
   <div class="bar0"><button onclick="window.print()">🖨 Drucken / Als PDF speichern</button><span>A4 hoch · bei Chrome/Edge unter «Weitere Einstellungen» «Hintergrundgrafiken» einschalten</span></div>
   <div class="pg"><div class="hd"><div><h1>Termine ${y}</h1><p class="sub">${esc(chorName())} · ${esc(full(S.me))}${my?" · "+esc(my):""} · ${nP} Proben, ${nA} Anlässe und Auftritte</p></div><img src="${LOGO}" alt=""></div>
   <div class="grid">${months.map(x=>`<div class="mo"><h2>${esc(x.name)}</h2>${x.l.length?`<table>${x.l.map(row).join("")}</table>`:`<div class="leer">keine Termine</div>`}</div>`).join("")}</div>
   <div class="lg"><span>🎵 Chorprobe${pr?` (${wd(pr.start)} ${fTime(pr.start)}${pr.ende?"–"+fTime(pr.ende):""}${pr.ort?", "+esc(pr.ort.split(",")[0]):""})`:""}</span><span><b>fett</b> = Spezialprobe</span><span><i style="background:#fdf3cf"></i> gesellig / Anlass</span><span style="color:#DE1034;font-weight:bold">rot = Auftritt</span></div>
-  <div class="ft"><span>Stand ${new Date().toLocaleDateString("de-CH")} · Änderungen und weitere Termine in der Chor-App</span><span>${esc(chorName())}</span></div></div></body></html>`}
+  <div class="ft"><span>Stand ${new Date().toLocaleDateString("de-CH")} · Änderungen und weitere Termine in der Chor-App</span><span>${esc(chorName())}</span></div></div>
+  <script>(function(){var MM=96/25.4;function fit(){var pg=document.querySelector(".pg");if(!pg)return;pg.style.zoom=1;var cs=getComputedStyle(pg),h=pg.scrollHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom),avail=(297-20-6)*MM;pg.style.zoom=h>avail?(avail/h).toFixed(3):1}
+  window.addEventListener("load",fit);window.addEventListener("beforeprint",fit);setTimeout(fit,50)})()<\/script></body></html>`}
 
 /* ---------- Probeplan: welche Lieder an welcher Probe (chor_events.lieder) ---------- */
 const ppSongs=()=>[...new Set([...S.files.map(f=>f.lied).filter(Boolean),...S.events.flatMap(e=>e.lieder||[])])].sort((a,b)=>a.localeCompare(b,"de"));
