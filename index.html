@@ -337,7 +337,7 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAANAAAABpCAYAAABLYa3JAA
 /* ================= MCT Chor-App =================
    Für die aktiven Sänger des Männerchors Thun. Daten in Supabase (gleiche Datenbank wie die Herrenabend-App),
    Zugriff nur über geprüfte Funktionen mit dem persönlichen Code. Dateien im privaten Speicher «chor». */
-const APP_VERSION="3.42"; /* bei jeder Änderung erhöhen */
+const APP_VERSION="3.45"; /* bei jeder Änderung erhöhen */
 const SUPA={url:"https://tvygwnawrkxdhzghxgfv.supabase.co",key:"sb_publishable_yO40Pv19n6Wq0Wh769VZCg_q9BRTBvd"};
 const FILES_FN=SUPA.url+"/functions/v1/chor-files",WEBLING_FN=SUPA.url+"/functions/v1/chor-webling";
 const PUSH_FN=SUPA.url+"/functions/v1/chor-push",VAPID_PUBLIC="BNWkxTW3k3B7aTQY4r7nJ5VxkPL57BxlhuReulrRmmi8KPKTEZeYG52AFhSLN5o5Gs-Lhr5fqoMqBqqpBMyywEo";
@@ -427,7 +427,7 @@ function rsvpBtns(e){if(e.abgesagt)return`<span class="chip w">abgesagt</span>`;
 function evCard(e){const t=TYP[e.typ]||TYP.anlass;
   return`<div class="card ev ${e.abgesagt?"cancel":""}" style="margin-bottom:10px"><button class="evhead" data-act="go" data-r="termin/${e.id}">
     <div class="evdate"><b>${D(e.start).getDate()}</b><span>${D(e.start).toLocaleDateString("de-CH",{month:"short"})}</span></div>
-    <div class="grow"><div class="small muted">${t.ic} ${t.l} · ${D(e.start).toLocaleDateString("de-CH",{weekday:"long"})} ${fTime(e.start)}${e.ende?"–"+fTime(e.ende):""}</div><div class="ttl">${esc(e.titel)}${e.zielgruppe==="chargen"?` <span class="chip" title="Nur für Vorstand und Chargierte sichtbar">🔒 Chargierte</span>`:""}${zgStimmen(e.zielgruppe).length?` <span class="chip b" title="Registerprobe – nur diese Stimmen sind aufgeboten">🎯 ${esc(zgStimmen(e.zielgruppe).join(", "))}</span>`:""}</div>${e.ort?`<div class="small muted">📍 ${esc(e.ort)}</div>`:""}${e.abgesagt?"":`<div class="small muted">🕒 Eintreffen ${fTime(arrive(e))}</div>`}
+    <div class="grow"><div class="small muted">${t.ic} ${t.l} · ${D(e.start).toLocaleDateString("de-CH",{weekday:"long"})} ${fTime(e.start)}${e.ende?"–"+fTime(e.ende):""}</div><div class="ttl">${esc(e.titel)}${e.zielgruppe==="chargen"?` <span class="chip" title="Nur für Vorstand und Chargierte sichtbar">🔒 Chargierte</span>`:""}${zgStimmen(e.zielgruppe).length?` <span class="chip b" title="Registerprobe – nur diese Stimmen sind aufgeboten">🎯 ${esc(zgStimmen(e.zielgruppe).join(", "))}</span>`:""}</div>${e.ort?`<div class="small muted">📍 ${esc(e.ort)}</div>`:""}${e.abgesagt?"":`<div class="small muted">🕒 Eintreffen ${fTime(arrive(e))}</div>`}${e.lieder&&e.lieder.length?`<div class="small muted">🎵 ${esc(e.lieder.join(" · "))}</div>`:""}
     <div class="small" style="margin-top:4px"><span style="color:var(--ok)">✓ ${e.ja}</span> · <span style="color:var(--danger)">✗ ${e.nein}</span> · <span class="muted">? ${e.vielleicht}</span>${e.anmeldeschluss?` · <span class="muted">Anmeldeschluss ${fDateY(e.anmeldeschluss)}</span>`:""}</div></div></button>
     <div style="margin-top:10px">${rsvpBtns(e)}</div></div>`}
 
@@ -460,11 +460,62 @@ function vTermine(){
   const f=S.tFilter,list=(S.tPast?evPast():evFuture()).filter(e=>f==="alle"||e.typ===f);
   let h=`<div class="row between"><h1 style="margin:0">Termine</h1>${isV()?`<button class="btn sm primary" data-act="evnew">+ Termin</button>`:""}</div>
     <div class="filter" style="margin-top:10px">${[["alle","Alle"],...Object.entries(TYP).map(([k,v])=>[k,v.l+"n".replace(/^n$/,"")])].map(([k,l])=>`<button class="chip ${f===k?"on":""}" data-act="tfilter" data-k="${k}">${k==="alle"?"Alle":TYP[k].ic+" "+({probe:"Proben",auftritt:"Auftritte",anlass:"Anlässe",ausflug:"Ausflüge"})[k]}</button>`).join("")}</div>
-    <div class="filter"><button class="chip" data-act="go" data-r="kalender">📅 Abonnieren</button><button class="chip ${!S.tPast?"on":""}" data-act="tpast" data-v="0">Kommende</button><button class="chip ${S.tPast?"on":""}" data-act="tpast" data-v="1">Vergangene</button></div>`;
+    <div class="filter"><button class="chip" data-act="go" data-r="kalender">📅 Abonnieren</button><button class="chip" data-act="go" data-r="probeplan">🎵 Probeplan</button><button class="chip ${!S.tPast?"on":""}" data-act="tpast" data-v="0">Kommende</button><button class="chip ${S.tPast?"on":""}" data-act="tpast" data-v="1">Vergangene</button></div>`;
   let mo="";for(const e of list){const m=fMonth(e.start);if(m!==mo){mo=m;h+=`<div class="tl-part">${esc(m)}</div>`}h+=evCard(e)}
   if(!list.length)h+=`<p class="muted">Keine Termine.</p>`;
   return h}
 let evPeople=null;
+/* Jahresplan A4 (Druckansicht → «Als PDF speichern»): alle eigenen Termine eines Jahres, 12 Monate in 3 Spalten */
+function jahresplanHTML(y){const my=S.me.stimme||"",mineEv=e=>{const z=zgStimmen(e.zielgruppe);return !z.length||!my||z.includes(my)||my==="Chorleitung"};
+  const evs=S.events.filter(e=>D(e.start).getFullYear()===y&&!e.abgesagt&&mineEv(e)).sort((a,b)=>D(a.start)-D(b.start));
+  const wd=x=>D(x).toLocaleDateString("de-CH",{weekday:"short"}).replace(".",""),dm=x=>D(x).toLocaleDateString("de-CH",{day:"2-digit",month:"2-digit"});
+  const months=[...Array(12)].map((_,m)=>({m,name:new Date(y,m,1).toLocaleDateString("de-CH",{month:"long"}),l:evs.filter(e=>D(e.start).getMonth()===m)}));
+  const cls=e=>e.typ==="auftritt"?"au":e.typ==="probe"?(e.titel==="Chorprobe"?"pr":"sp"):"an";
+  const row=e=>`<tr class="${cls(e)}"><td class="d">${wd(e.start)} ${dm(e.start)}</td><td class="t">${fTime(e.start)}</td><td>${TYP[e.typ]?.ic||""} ${esc(e.titel)}${e.ort&&e.titel!=="Chorprobe"?`<span class="o"> · ${esc(e.ort.split(",")[0])}</span>`:""}</td></tr>`;
+  const nP=evs.filter(e=>e.typ==="probe").length,nA=evs.length-nP,pr=evs.find(e=>e.titel==="Chorprobe");
+  const css=`@page{size:A4;margin:10mm 11mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{margin:0;font-family:Helvetica,Arial,sans-serif;color:#1f1b18;background:#fff;font-size:10pt}
+  .bar0{position:sticky;top:0;background:#1f1b18;color:#fff;padding:10px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13px}.bar0 button{background:#DE1034;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-weight:bold;font-size:14px;cursor:pointer}
+  @media print{.bar0{display:none}}@media screen{body{background:#ddd}.pg{background:#fff;width:210mm;min-height:297mm;margin:12px auto;padding:10mm 11mm;box-shadow:0 2px 8px rgba(0,0,0,.2)}}
+  .hd{display:flex;justify-content:space-between;align-items:center;border-bottom:1.2pt solid #DE1034;padding-bottom:2.5mm;margin-bottom:4mm}.hd img{height:15mm}
+  h1{color:#DE1034;font-size:24pt;margin:0}.sub{color:#595959;font-size:9.5pt;margin:1mm 0 0}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm 4mm}.mo{border:.4pt solid #d9d2cb;border-radius:2mm;padding:2.5mm 2.5mm;break-inside:avoid;min-height:52mm}
+  .mo h2{font-size:13pt;margin:0 0 1.5mm;color:#DE1034;text-transform:capitalize}table{width:100%;border-collapse:collapse}td{padding:1mm .5mm;vertical-align:top;border-bottom:.25pt solid #eee}
+  td.d{white-space:nowrap;width:18mm;font-weight:bold}td.t{white-space:nowrap;width:11mm;color:#595959}.o{color:#595959}
+  tr.au td{color:#DE1034;font-weight:bold}tr.an td{background:#fdf3cf}tr.sp td{font-weight:bold}.leer{color:#a39a92;font-style:italic}
+  .lg{display:flex;gap:6mm;flex-wrap:wrap;margin-top:5mm;font-size:9pt;color:#595959}.lg span{display:inline-flex;gap:1.5mm;align-items:center}.lg i{display:inline-block;width:3mm;height:3mm;border:.3pt solid #ccc}
+  .ft{margin-top:3mm;border-top:.6pt solid #DE1034;padding-top:1.5mm;font-size:7.5pt;color:#595959;display:flex;justify-content:space-between}`;
+  return`<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jahresplan ${y} – ${esc(chorName())}</title><style>${css}</style></head><body>
+  <div class="bar0"><button onclick="window.print()">🖨 Drucken / Als PDF speichern</button><span>A4 hoch · bei Chrome/Edge unter «Weitere Einstellungen» «Hintergrundgrafiken» einschalten</span></div>
+  <div class="pg"><div class="hd"><div><h1>Termine ${y}</h1><p class="sub">${esc(chorName())} · ${esc(full(S.me))}${my?" · "+esc(my):""} · ${nP} Proben, ${nA} Anlässe und Auftritte</p></div><img src="${LOGO}" alt=""></div>
+  <div class="grid">${months.map(x=>`<div class="mo"><h2>${esc(x.name)}</h2>${x.l.length?`<table>${x.l.map(row).join("")}</table>`:`<div class="leer">keine Termine</div>`}</div>`).join("")}</div>
+  <div class="lg"><span>🎵 Chorprobe${pr?` (${wd(pr.start)} ${fTime(pr.start)}${pr.ende?"–"+fTime(pr.ende):""}${pr.ort?", "+esc(pr.ort.split(",")[0]):""})`:""}</span><span><b>fett</b> = Spezialprobe</span><span><i style="background:#fdf3cf"></i> gesellig / Anlass</span><span style="color:#DE1034;font-weight:bold">rot = Auftritt</span></div>
+  <div class="ft"><span>Stand ${new Date().toLocaleDateString("de-CH")} · Änderungen und weitere Termine in der Chor-App</span><span>${esc(chorName())}</span></div></div></body></html>`}
+
+/* ---------- Probeplan: welche Lieder an welcher Probe (chor_events.lieder) ---------- */
+const ppSongs=()=>[...new Set([...S.files.map(f=>f.lied).filter(Boolean),...S.events.flatMap(e=>e.lieder||[])])].sort((a,b)=>a.localeCompare(b,"de"));
+function ppCard(e){if(e.typ!=="probe"&&!(e.lieder&&e.lieder.length))return"";const ls=e.lieder||[];
+  const mine=S.me.stimme?S.files.filter(f=>ls.includes(f.lied)&&isMine(f)):[];
+  return`<div class="card soft" style="margin:10px 0 0"><div class="row between"><b>🎵 Probeplan</b>${isN()?`<button class="btn sm" data-act="ppedit" data-id="${e.id}">✎ bearbeiten</button>`:""}</div>
+    ${ls.length?`<div class="chips" style="margin-top:6px">${ls.map((l,i)=>`<button class="chip" data-act="ppsong" data-l="${esc(l)}" title="Noten und Aufnahmen zu diesem Lied">${i+1}. ${esc(l)}</button>`).join("")}</div>
+      ${mine.length?`<button class="btn sm ghost" style="margin-top:8px" data-act="ppdl" data-id="${e.id}">⬇ Noten & Aufnahmen meiner Stimme (${mine.length})</button>`:""}`:`<p class="small muted" style="margin:4px 0 0">Die Lieder für diese Probe folgen.</p>`}</div>`}
+function vProbeplan(){const now=new Date(),list=S.events.filter(e=>e.typ==="probe"&&!e.abgesagt&&D(e.start)>=new Date(now.getFullYear(),now.getMonth(),now.getDate()));
+  const cnt={};for(const e of list)for(const l of e.lieder||[])cnt[l]=(cnt[l]||0)+1;
+  let h=`<button class="btn ghost sm" data-act="go" data-r="termine" style="margin-bottom:10px">← Termine</button><h1>🎵 Probeplan</h1>
+    <p class="muted small">Welche Lieder an welcher Probe geübt werden. Ein Lied antippen zeigt die Noten und Aufnahmen dazu.${isN()?" Mit ✎ den Plan einer Probe bearbeiten.":""}</p>
+    <div class="card soft"><div class="row between"><div><b>🖨 Jahresplan zum Ausdrucken</b><div class="small muted">Alle Proben und Anlässe auf einer A4-Seite – z.B. für den Kühlschrank.</div></div><div class="row">${[now.getFullYear(),now.getFullYear()+1].map(y=>`<button class="btn sm ${y===(now.getMonth()>=10?now.getFullYear()+1:now.getFullYear())?"primary":""}" data-act="jpdf" data-y="${y}">${y}</button>`).join("")}</div></div></div>`;
+  if(Object.keys(cnt).length)h+=`<div class="card"><b>Lieder in den kommenden Proben</b><div class="chips" style="margin-top:6px">${Object.entries(cnt).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"de")).map(([l,n])=>`<button class="chip" data-act="ppsong" data-l="${esc(l)}">${esc(l)} <span class="muted">${n}×</span></button>`).join("")}</div></div>`;
+  let mo="";for(const e of list){const m=fMonth(e.start);if(m!==mo){mo=m;h+=`<div class="tl-part">${esc(m)}</div>`}
+    h+=`<div class="card" style="margin-bottom:8px"><div class="row between"><div><b>${fDate(e.start)}</b> · ${fTime(e.start)} <span class="small muted">${esc(e.titel)}${zgStimmen(e.zielgruppe).length?" · 🎯 "+esc(zgStimmen(e.zielgruppe).join(", ")):""}</span></div>${isN()?`<button class="btn sm ghost" data-act="ppedit" data-id="${e.id}" aria-label="bearbeiten">✎</button>`:""}</div>
+      ${(e.lieder||[]).length?`<div class="chips" style="margin-top:6px">${e.lieder.map((l,i)=>`<button class="chip" data-act="ppsong" data-l="${esc(l)}">${i+1}. ${esc(l)}</button>`).join("")}</div>`:`<p class="small muted" style="margin:4px 0 0">noch offen</p>`}</div>`}
+  if(!list.length)h+=`<p class="muted">Keine kommenden Proben.</p>`;
+  return h}
+function ppForm(e){const prev=S.events.filter(x=>x.typ==="probe"&&x.id!==e.id&&D(x.start)<D(e.start)&&(x.lieder||[]).length).sort((a,b)=>D(b.start)-D(a.start))[0];
+  modal(`<h2>Probeplan</h2><p class="small muted" style="margin:-4px 0 10px">${esc(e.titel)} · ${fDate(e.start)}, ${fTime(e.start)} Uhr</p>
+    <label class="small muted">Lieder in der Reihenfolge der Probe – eines pro Zeile</label><textarea id="ppt" class="input" rows="7">${esc((e.lieder||[]).join("\n"))}</textarea>
+    <p class="small muted" style="margin:8px 0 4px">Antippen fügt das Lied hinzu:</p><div class="chips" style="max-height:170px;overflow:auto">${ppSongs().map(l=>`<button class="chip" data-act="ppadd" data-l="${esc(l)}">+ ${esc(l)}</button>`).join("")}</div>
+    <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn primary" data-act="ppsave" data-id="${e.id}">Speichern</button>${prev?`<button class="btn" data-act="ppprev" data-id="${prev.id}" title="${esc(prev.lieder.join(", "))}">wie ${fDateY(prev.start)}</button>`:""}<button class="btn ghost" data-act="close">Abbrechen</button></div>`)}
+
 function vTermin(id){
   const e=S.events.find(x=>x.id===id);if(!e)return`<p class="muted">Termin nicht gefunden.</p>`;
   const t=TYP[e.typ]||TYP.anlass;
@@ -473,11 +524,11 @@ function vTermin(id){
     <div class="card">${e.abgesagt?`<div class="note">Dieser Termin ist abgesagt.</div>`:""}<p style="margin:0"><b>${fDate(e.start)}</b>, ${fTime(e.start)}${e.ende?"–"+fTime(e.ende):""} Uhr</p>${e.abgesagt?"":`<p style="margin:6px 0 0">🕒 Eintreffen: <b>${fTime(arrive(e))} Uhr</b>${e.eintreffen?"":` <span class="small muted">(${e.typ==="auftritt"?"1½ h":"5 Min."} vor Beginn)</span>`}</p>`}
     ${zgStimmen(e.zielgruppe).length?`<p style="margin:6px 0 0">🎯 Aufgebot: <b>nur ${esc(zgStimmen(e.zielgruppe).join(", "))}</b> <span class="small muted">(Registerprobe)</span></p>`:""}
     ${e.ort?`<p style="margin:6px 0 0">📍 <a href="https://maps.google.com/?q=${encodeURIComponent(e.ort)}" target="_blank" rel="noopener">${esc(e.ort)}</a></p>`:""}
-    ${e.info?`<p class="small" style="margin:8px 0 0;white-space:pre-wrap">${esc(e.info)}</p>`:""}
+    ${e.info?`<p class="small" style="margin:8px 0 0;white-space:pre-wrap">${esc(e.info)}</p>`:""}${ppCard(e)}
     ${e.anmeldeschluss?`<p class="small muted" style="margin:8px 0 0">Anmeldeschluss: ${fDateY(e.anmeldeschluss)} ${fTime(e.anmeldeschluss)}</p>`:""}
     <div style="margin-top:12px">${rsvpBtns(e)}</div>${e.my_grund?`<p class="small muted" style="margin:6px 0 0">Dein Hinweis: ${esc(e.my_grund)}</p>`:""}</div>`;
   if(isL()&&!isV())h+=`<div class="row" style="margin-bottom:12px"><button class="btn sm primary" data-act="go" data-r="blatt/${e.id}">📋 Probenblatt</button></div>`;
-  if(isV())h+=`<div class="row" style="margin-bottom:12px"><button class="btn sm primary" data-act="go" data-r="blatt/${e.id}">📋 Probenblatt</button><button class="btn sm" data-act="evedit" data-id="${e.id}">Bearbeiten</button><button class="btn sm" data-act="evmsg" data-id="${e.id}">📣 Push / E-Mail an Aufgebotene</button><button class="btn sm" data-act="evaction" data-id="${e.id}" data-a="${e.abgesagt?"reaktivieren":"absagen"}">${e.abgesagt?"Wieder aktivieren":"Absagen"}</button><button class="btn sm ghost" data-act="evaction" data-id="${e.id}" data-a="loeschen">Löschen</button>${e.serie?`<button class="btn sm ghost" data-act="evaction" data-id="${e.id}" data-a="serie_loeschen">Ganze Serie ab heute löschen</button>`:""}</div>`;
+  if(isV())h+=`<div class="row" style="margin-bottom:12px"><button class="btn sm primary" data-act="go" data-r="blatt/${e.id}">📋 Probenblatt</button><button class="btn sm" data-act="evedit" data-id="${e.id}">Bearbeiten</button><button class="btn sm" data-act="evmsg" data-id="${e.id}">📣 Push / E-Mail an Teilnehmer</button><button class="btn sm" data-act="evaction" data-id="${e.id}" data-a="${e.abgesagt?"reaktivieren":"absagen"}">${e.abgesagt?"Wieder aktivieren":"Absagen"}</button><button class="btn sm ghost" data-act="evaction" data-id="${e.id}" data-a="loeschen">Löschen</button>${e.serie?`<button class="btn sm ghost" data-act="evaction" data-id="${e.id}" data-a="serie_loeschen">Ganze Serie ab heute löschen</button>`:""}</div>`;
   h+=`<div id="evpeople"><p class="muted small">Teilnehmerliste wird geladen …</p></div>`;
   setTimeout(()=>loadEvPeople(e),0);
   return h}
@@ -1261,7 +1312,7 @@ async function doImport(txt){const b=buildImport(txt);if(b.err)return toast(b.er
 /* ---------- Navigation ---------- */
 const ICONS={start:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',termine:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',chat:'<path d="M4 5h16v11H8l-4 4z"/>',material:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',mehr:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'};
 const TABS=[["start","Start"],["termine","Termine"],["chat","Chat"],["material","Medien"],["mehr","Mehr"]];
-function renderTabs(){const r=route()[0],cur={termin:"termine",mitglieder:"mehr",ehemalige:"mehr",funktionen:"mehr",ahnen:"mehr",kalender:"mehr",ehrungen:"mehr",umfragen:"mehr",abwesenheit:"mehr",blatt:"termine",geburtstage:"mehr",stamm:"mehr",vorstand:"mehr",statistik:"mehr",verwaltung:"mehr",gremien:"mehr",gremium:"mehr",gsitz:"mehr",gein:"mehr",gprot:"mehr",mail:"mehr"}[r]||r;
+function renderTabs(){const r=route()[0],cur={termin:"termine",probeplan:"termine",mitglieder:"mehr",ehemalige:"mehr",funktionen:"mehr",ahnen:"mehr",kalender:"mehr",ehrungen:"mehr",umfragen:"mehr",abwesenheit:"mehr",blatt:"termine",geburtstage:"mehr",stamm:"mehr",vorstand:"mehr",statistik:"mehr",verwaltung:"mehr",gremien:"mehr",gremium:"mehr",gsitz:"mehr",gein:"mehr",gprot:"mehr",mail:"mehr"}[r]||r;
   $("#tabs").innerHTML=TABS.map(([k,l])=>`<button class="${cur===k?"on":""}" data-act="go" data-r="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}${k==="chat"&&S.unread?`<span class="badge">${S.unread}</span>`:""}</button>`).join("")}
 const route=()=>(location.hash.replace(/^#\/?/,"")||"start").split("/");
 function go(r){location.hash="#/"+r}
@@ -1272,7 +1323,7 @@ function vChooser(){$("#tabs").hidden=true;$("#app").innerHTML=`<div class="choo
 function render(){if(!S.me){vLogin();return}
   let picked=false;try{picked=sessionStorage.getItem("chor_pick")==="1"}catch(e){picked=true}
   if(!picked&&store.get("chor_nopick")!=="1"&&!location.hash.replace(/^#\/?/,"")){vChooser();return}
-  const[r,id]=route();const V={gremien:vGremien,gremium:()=>vGremium(id),gsitz:()=>vGSitz(id,route()[2]),gein:()=>vGDoc("gein",id,route()[2]),gprot:()=>vGDoc("gprot",id,route()[2]),mail:vMail,player:vPlayer,push:vPush,dieseapp:vDieseApp,start:vStart,termine:vTermine,termin:()=>vTermin(id),chat:vChat,material:vMaterial,mehr:vMehr,mitglieder:vMitglieder,geburtstage:vGeburtstage,stamm:()=>vStamm(id||S.me.id),ehemalige:vEhemalige,funktionen:vFunktionen,ahnen:()=>vAhnen(location.hash.split("/").slice(2).join("/")),kalender:vKalender,ehrungen:vEhrungen,umfragen:vUmfragen,abwesenheit:vAbwesenheit,blatt:()=>vBlatt(id),vorstand:vVorstand,statistik:vStatistik,verwaltung:vVerwaltung}[r]||vStart;
+  const[r,id]=route();const V={gremien:vGremien,gremium:()=>vGremium(id),gsitz:()=>vGSitz(id,route()[2]),gein:()=>vGDoc("gein",id,route()[2]),gprot:()=>vGDoc("gprot",id,route()[2]),mail:vMail,player:vPlayer,push:vPush,dieseapp:vDieseApp,start:vStart,termine:vTermine,termin:()=>vTermin(id),probeplan:vProbeplan,chat:vChat,material:vMaterial,mehr:vMehr,mitglieder:vMitglieder,geburtstage:vGeburtstage,stamm:()=>vStamm(id||S.me.id),ehemalige:vEhemalige,funktionen:vFunktionen,ahnen:()=>vAhnen(location.hash.split("/").slice(2).join("/")),kalender:vKalender,ehrungen:vEhrungen,umfragen:vUmfragen,abwesenheit:vAbwesenheit,blatt:()=>vBlatt(id),vorstand:vVorstand,statistik:vStatistik,verwaltung:vVerwaltung}[r]||vStart;
   $("#app").innerHTML=V();$("#tabs").hidden=false;renderTabs()}
 
 /* ---------- Push-Nachrichten (Web Push, Service Worker sw.js) ---------- */
@@ -1360,19 +1411,27 @@ function cgText(m,age,late){const A=age?age+". ":"",rund=age&&age%10===0,halb=ag
 const PBTN=`<button class="btn sm noprint" data-act="print" title="Als PDF speichern oder drucken">🖨 PDF / Drucken</button>`;
 const A={
   evmsg:d=>{const e=S.events.find(x=>x.id===d.id);if(!e)return;const sel=zgStimmen(e.zielgruppe);
-    modal(`<h2>📣 Nachricht an die Aufgebotenen</h2><p class="small muted">${esc(e.titel)} · ${fDate(e.start)}, ${fTime(e.start)} Uhr${sel.length?` · Aufgebot: ${esc(sel.join(", "))}`:" · alle aktiven Sänger"}</p>
+    modal(`<h2>📣 Nachricht an die Teilnehmer</h2><p class="small muted">${esc(e.titel)} · ${fDate(e.start)}, ${fTime(e.start)} Uhr${sel.length?` · Aufgebot: ${esc(sel.join(", "))}`:" · alle aktiven Sänger"}</p>
       <div style="display:grid;gap:6px"><input id="emt" class="input" maxlength="80" value="${esc((sel.length?"🎯 ":"📅 ")+e.titel+" "+fDate(e.start))}"><textarea id="emb" class="input" rows="4" maxlength="240" placeholder="Text, z.B. Bitte Noten mitnehmen.">${esc(`${fDate(e.start)}, ${fTime(e.start)} Uhr${e.ort?" · "+e.ort:""}`)}</textarea>
-      <label class="row small"><input type="checkbox" id="emp" checked> als Push-Nachricht</label><label class="row small"><input type="checkbox" id="emm" checked> per E-Mail</label><label class="row small"><input type="checkbox" id="emn" checked> Abgemeldete auslassen</label><div id="emr"></div></div>
+      <label class="row small"><input type="checkbox" id="emp" checked> als Push-Nachricht</label><label class="row small"><input type="checkbox" id="emm" checked> per E-Mail</label><label class="small muted" style="margin-top:4px">Empfänger</label><select id="emw" class="input"><option value="ja" selected>nur Teilnehmer mit Status «dabei»</option><option value="ohnenein">alle Aufgebotenen ausser Abgemeldete</option><option value="alle">alle Aufgebotenen</option></select><div id="emr"></div></div>
       <div class="row" style="margin-top:10px"><button class="btn primary" data-act="evmsggo" data-id="${e.id}">Senden</button><button class="btn ghost" data-act="close">Abbrechen</button></div>`)},
-  evmsggo:async d=>{const e=S.events.find(x=>x.id===d.id);if(!e)return;const t=$("#emt").value.trim(),b=$("#emb").value.trim(),push=$("#emp").checked,mail=$("#emm").checked,ohneNein=$("#emn").checked;
+  evmsggo:async d=>{const e=S.events.find(x=>x.id===d.id);if(!e)return;const t=$("#emt").value.trim(),b=$("#emb").value.trim(),push=$("#emp").checked,mail=$("#emm").checked,wer=$("#emw").value;
     if(!t)return toast("Bitte einen Titel eingeben");if(!push&&!mail)return toast("Push und/oder E-Mail wählen");
     let ppl=evPeople&&evPeople.length?evPeople:null;if(!ppl){try{ppl=await rpc("chor_event_people",{p_code:S.code,p_event:e.id})}catch(err){return toast(err.message)}}
-    const ids=ppl.filter(p=>!ohneNein||p.status!=="nein").map(p=>p.id);if(!ids.length)return toast("Niemand aufgeboten");
-    if(!confirm(`Nachricht an ${ids.length} aufgebotene Sänger senden (${[push?"Push":"",mail?"E-Mail":""].filter(Boolean).join(" + ")})?`))return;
+    const ids=ppl.filter(p=>wer==="ja"?p.status==="ja":wer==="ohnenein"?p.status!=="nein":true).map(p=>p.id);if(!ids.length)return toast(wer==="ja"?"Noch niemand mit Status «dabei»":"Niemand aufgeboten");
+    if(!confirm(`Nachricht an ${ids.length} ${wer==="ja"?"Teilnehmer mit Status «dabei»":"aufgebotene Sänger"} senden (${[push?"Push":"",mail?"E-Mail":""].filter(Boolean).join(" + ")})?`))return;
     const out=[];
     if(push)try{const j=await pushSend({title:t,body:b,persons:ids,url:"./#/termin/"+e.id});out.push(`Push an ${j.sent} Gerät${j.sent===1?"":"e"}`)}catch(err){out.push("Push: "+err.message)}
     if(mail)try{const j=await rpc("chor_mail_send",{p_code:S.code,p_persons:ids,p_subject:t,p_text:`Lieber {vorname}\n\n${b}\n\nTermin in der Chor-App: {link}\n\nHerzliche Grüsse\n${S.me.vorname}`,p_test:false});out.push(`E-Mail an ${j.sent}${(j.ohne_mail||[]).length?` (${j.ohne_mail.length} ohne E-Mail)`:""}`)}catch(err){out.push("E-Mail: "+err.message)}
     closeModal();toast(out.join(" · "))},
+  jpdf:d=>{const w=window.open("","_blank");if(!w)return toast("Pop-up blockiert – bitte Pop-ups für die Chor-App erlauben");w.document.open();w.document.write(jahresplanHTML(+d.y));w.document.close();setTimeout(()=>{try{w.focus();w.print()}catch(e){}},600)},
+  ppedit:d=>{const e=S.events.find(x=>x.id===d.id);if(e)ppForm(e)},
+  ppadd:d=>{const t=$("#ppt");if(!t)return;const ls=t.value.split("\n").map(x=>x.trim()).filter(Boolean);if(!ls.includes(d.l))ls.push(d.l);t.value=ls.join("\n")},
+  ppprev:d=>{const p=S.events.find(x=>x.id===d.id),t=$("#ppt");if(p&&t)t.value=(p.lieder||[]).join("\n")},
+  ppsave:d=>{const e=S.events.find(x=>x.id===d.id);if(!e)return;const ls=[...new Set($("#ppt").value.split("\n").map(x=>x.trim()).filter(Boolean))];
+    rpc("chor_event_lieder",{p_code:S.code,p_event:e.id,p_lieder:ls}).then(()=>{e.lieder=ls.length?ls:null;closeModal();render();toast("Probeplan gespeichert")}).catch(err=>toast(err.message))},
+  ppsong:d=>{S.mQ=d.l;S.mOrdner="";S.mFilter="alle";go("material")},
+  ppdl:d=>{const e=S.events.find(x=>x.id===d.id);if(!e)return;const ls=e.lieder||[];dlZip(S.files.filter(f=>ls.includes(f.lied)&&isMine(f)),`Probe ${fDateY(e.start)} – ${S.me.stimme}.zip`)},
   pushwa:()=>{const t=$("#pt").value.trim(),b=$("#pb").value.trim();if(!t&&!b)return toast("Bitte zuerst Titel und Text eingeben");waShare(`*${t}*${b?"\n"+b:""}\n\n${chorName()} · Chor-App: https://chor.maennerchorthun.ch/`)},
   mlwa:()=>{const s2=($("#mls").value||"").trim(),t=($("#mlt").value||"").replace(/^Lieber \{vorname\}\s*/,"").replace(/\{vorname\}|\{name\}/g,"").replace(/\{link\}/g,"https://chor.maennerchorthun.ch/").trim();
     if(!s2&&!t)return toast("Bitte zuerst Betreff und Text eingeben");waShare(`${s2?"*"+s2+"*\n\n":""}Liebe Sänger\n\n${t}`)},
